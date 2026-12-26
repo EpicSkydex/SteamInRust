@@ -608,7 +608,7 @@ fn view_menu(app: &mut SteamApp, ui: &mut Ui, t: &Theme, actions: &mut Vec<Actio
         if item(ui, icons::MONITOR, t!("Big Picture mode")) {
             app.bigpicture.enter(ui.ctx());
         }
-        ui.separator();
+        w::menu_line(ui, t);
         for (icon, label, page) in [
             (icons::STORE, t!("Store"), "store"),
             (icons::BOOKS, t!("Library"), "library"),
@@ -624,7 +624,7 @@ fn view_menu(app: &mut SteamApp, ui: &mut Ui, t: &Theme, actions: &mut Vec<Actio
         if item(ui, icons::CHATS, t!("Friends & Chat")) {
             app.friends_window.raise();
         }
-        ui.separator();
+        w::menu_line(ui, t);
         if item(ui, icons::GEAR, t!("Settings")) {
             actions.push(Action::Navigate { page: "settings".into(), arg: None });
         }
@@ -925,7 +925,7 @@ fn wallet_section(ui: &mut Ui, t: &Theme, pending: i64, currency: i32, actions: 
         if w::menu_item_tinted(ui, t, icons::CLOCK, &label, Some(t.away)).on_hover_text(note).clicked() {
             actions.push(nav("settings", "wallet"));
         }
-        ui.separator();
+        w::menu_line(ui, t);
     }
     let item = |ui: &mut Ui, icon: &str, label: &str| w::menu_item(ui, t, icon, label).clicked();
     if item(ui, icons::PLUS, t!("Add funds…")) {
@@ -972,7 +972,7 @@ fn app_menu(app: &mut SteamApp, ui: &mut Ui, t: &Theme, actions: &mut Vec<Action
         if item(ui, icons::PLUGS, t!("Plugins")) {
             actions.push(Action::Navigate { page: "settings".into(), arg: Some("plugins".into()) });
         }
-        ui.separator();
+        w::menu_line(ui, t);
         if item(ui, icons::USERS, t!("Switch account…")) {
             app.client.send(Command::LogOut);
         }
@@ -1080,10 +1080,12 @@ pub fn activate_dialog(app: &mut SteamApp, ctx: &egui::Context) {
     let t = app.prefs.theme.clone();
     let Some(dlg) = &mut app.activate else { return };
     let mut close = false;
-    egui::Modal::new(egui::Id::unique("activate")).show(ctx, |ui| {
+    crate::client_look::modal(&t, egui::Id::unique("activate")).show(ctx, |ui| {
         ui.set_width(460.0);
-        ui.label(w::text(icons::KEY, sz(&t, 28.0), t.accent));
-        ui.label(w::text_bold(t!("Activate a product on Steam"), sz(&t, 20.0), t.text));
+        if !w::client_menus(&t) {
+            ui.label(w::text(icons::KEY, sz(&t, 28.0), t.accent));
+        }
+        crate::client_look::title(ui, &t, w::text_bold(t!("Activate a product on Steam"), sz(&t, 20.0), t.text));
         ui.add_space(4.0);
         ui.label(w::text(t!("Enter a product key from a retail box, a bundle or a gift email."), sz(&t, 13.5), t.text_dim));
         ui.add_space(10.0);
@@ -1104,9 +1106,9 @@ pub fn activate_dialog(app: &mut SteamApp, ctx: &egui::Context) {
             None => {}
         }
         ui.add_space(12.0);
-        ui.horizontal(|ui| {
+        crate::client_look::button_row(ui, &t, |ui| {
             let ready = dlg.key.trim().len() >= 5 && !dlg.busy;
-            if ui.add_enabled_ui(ready, |ui| w::button(ui, &t, None, t!("Activate"), w::Kind::Primary, w::Size::Md)).inner.clicked() {
+            if ui.add_enabled_ui(ready, |ui| crate::client_look::action(ui, &t, None, t!("Activate"), w::Kind::Primary, w::Size::Md)).inner.clicked() {
                 dlg.busy = true;
                 dlg.result = None;
                 app.client.send(Command::ActivateKey { key: dlg.key.trim().to_string() });
@@ -1114,7 +1116,7 @@ pub fn activate_dialog(app: &mut SteamApp, ctx: &egui::Context) {
             if dlg.busy {
                 ui.add(egui::Spinner::new().color(t.accent));
             }
-            if w::button(ui, &t, None, t!("Close"), w::Kind::Secondary, w::Size::Md).clicked() {
+            if crate::client_look::action(ui, &t, None, t!("Close"), w::Kind::Secondary, w::Size::Md).clicked() {
                 close = true;
             }
         });
@@ -1169,16 +1171,22 @@ fn account_menu_rows(app: &mut SteamApp, ui: &mut Ui, t: &Theme, actions: &mut V
     let pad = t.padding_of(&t.components.menu_item).x;
     let sub_width = t.dense(250.0);
     // Your status, with its mark where the icon goes; the others on hover.
+    // The client's rows are names only: the chosen status gets a check mark.
+    let client = w::client_menus(t);
     let r = w::submenu_item(ui, t, "", &i18n::tr_dyn(me.state.label()));
-    status_mark(ui.painter(), egui::pos2(r.rect.left() + pad, r.rect.center().y), t.dense(5.0), me.state, status_color(t, me));
+    if !client {
+        status_mark(ui.painter(), egui::pos2(r.rect.left() + pad, r.rect.center().y), t.dense(5.0), me.state, status_color(t, me));
+    }
     egui::containers::menu::SubMenu::new().show(ui, &r, |ui| {
         ui.set_min_width(sub_width);
         for s in PersonaState::SELECTABLE {
             let on = me.state == s;
-            let r = w::menu_item_tinted(ui, t, "", &i18n::tr_dyn(s.label()), on.then_some(t.accent));
+            let r = w::menu_item_tinted(ui, t, if on && client { icons::CHECK } else { "" }, &i18n::tr_dyn(s.label()), on.then_some(t.accent));
             let probe = model::Persona { state: s, ..Default::default() };
-            status_mark(ui.painter(), egui::pos2(r.rect.left() + pad, r.rect.center().y), t.dense(5.0), s, status_color(t, &probe));
-            if on {
+            if !client {
+                status_mark(ui.painter(), egui::pos2(r.rect.left() + pad, r.rect.center().y), t.dense(5.0), s, status_color(t, &probe));
+            }
+            if on && !client {
                 ui.painter().text(egui::pos2(r.rect.right() - pad, r.rect.center().y), Align2::RIGHT_CENTER, icons::CHECK, t.font_of(&t.components.menu_item), t.accent);
             }
             if r.clicked() {
@@ -1187,7 +1195,7 @@ fn account_menu_rows(app: &mut SteamApp, ui: &mut Ui, t: &Theme, actions: &mut V
             }
         }
     });
-    ui.separator();
+    w::menu_line(ui, t);
     // The design's rows (Figma "account" `18:1282`), with your profile first.
     let nav = |page: &str, arg: Option<&str>| Action::Navigate { page: page.into(), arg: arg.map(String::from) };
     if w::menu_item(ui, t, icons::USER_CIRCLE, t!("View profile")).clicked() {
@@ -1205,7 +1213,7 @@ fn account_menu_rows(app: &mut SteamApp, ui: &mut Ui, t: &Theme, actions: &mut V
             wallet_section(ui, t, app.state.wallet_pending, currency, actions);
         });
     }
-    ui.separator();
+    w::menu_line(ui, t);
     // Your profile's settings here; the app's own are in the logo menu.
     if w::menu_item(ui, t, icons::SLIDERS, t!("Profile Settings")).clicked() {
         actions.push(nav("profile", Some("edit")));
@@ -1226,7 +1234,7 @@ fn account_menu_rows(app: &mut SteamApp, ui: &mut Ui, t: &Theme, actions: &mut V
                     app.client.send(Command::LogOut);
                 }
             }
-            ui.separator();
+            w::menu_line(ui, t);
             if w::menu_item(ui, t, icons::PLUS, t!("Add account…")).clicked() {
                 app.login.pending_switch = None;
                 app.login.adding = true;
@@ -1512,7 +1520,7 @@ pub fn report_dialog(app: &mut SteamApp, ctx: &egui::Context) {
         .resizable(false)
         .anchor(Align2::CENTER_CENTER, vec2(0.0, 0.0))
         .fixed_size(vec2(width, 460.0))
-        .frame(w::card(&t))
+        .frame(if w::client_menus(&t) { crate::client_look::dialog_frame(&t) } else { w::card(&t) })
         .show(ctx, |ui| {
             ui.label(w::body_s(&t, t!("Review what will be shared. Tokens, SteamIDs, and your home path are removed automatically."), t.text_dim));
             ui.add_space(t.spacing.sm);
@@ -1546,7 +1554,7 @@ pub fn report_dialog(app: &mut SteamApp, ctx: &egui::Context) {
                 });
             ui.add_space(t.spacing.md);
             ui.horizontal(|ui| {
-                if w::button(ui, &t, Some(icons::EXTERNAL), t!("Open GitHub issue"), w::Kind::Primary, w::Size::Md).clicked() {
+                if crate::client_look::action(ui, &t, Some(icons::EXTERNAL), t!("Open GitHub issue"), w::Kind::Primary, w::Size::Md).clicked() {
                     ctx.copy_text(preview.clone());
                     let short_err = dlg.error.lines().next().unwrap_or("Error").chars().take(72).collect::<String>();
                     let title = format!("[Bug] {short_err}");
@@ -1555,7 +1563,7 @@ pub fn report_dialog(app: &mut SteamApp, ctx: &egui::Context) {
                     toast_saved = Some(t!("Report copied to clipboard and opened in browser").to_string());
                     close = true;
                 }
-                if w::button(ui, &t, Some(icons::DOWNLOAD), t!("Save log…"), w::Kind::Secondary, w::Size::Md).clicked() {
+                if crate::client_look::action(ui, &t, Some(icons::DOWNLOAD), t!("Save log…"), w::Kind::Secondary, w::Size::Md).clicked() {
                     if let Some(path) = rfd::FileDialog::new()
                         .set_file_name("steaminrust-report.md")
                         .save_file()
@@ -1566,7 +1574,7 @@ pub fn report_dialog(app: &mut SteamApp, ctx: &egui::Context) {
                     }
                 }
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                    if w::button(ui, &t, None, t!("Close"), w::Kind::Ghost, w::Size::Md).clicked() {
+                    if crate::client_look::action(ui, &t, None, t!("Close"), w::Kind::Ghost, w::Size::Md).clicked() {
                         close = true;
                     }
                 });
@@ -1602,31 +1610,31 @@ pub fn friend_dialogs(app: &mut SteamApp, ctx: &egui::Context) {
     let mut keep = dialog.clone();
     // Fits narrow windows too (the Friends window can be ~300 px wide).
     let width = (ctx.content_rect().width() - 64.0).clamp(220.0, 400.0);
-    egui::Modal::new(egui::Id::unique("friend-dialog")).show(ctx, |ui| {
+    crate::client_look::modal(&t, egui::Id::unique("friend-dialog")).show(ctx, |ui| {
         ui.set_width(width);
         match &mut keep {
             FriendDialog::Nickname { id, text } => {
-                ui.label(w::text_bold(t!("Add a nickname"), sz(&t, 17.0), t.text));
+                crate::client_look::title(ui, &t, w::text_bold(t!("Add a nickname"), sz(&t, 17.0), t.text));
                 ui.label(w::text(t!("Only you see it. Steam keeps it on all your devices."), sz(&t, 12.5), t.text_dim));
                 ui.add_space(8.0);
                 let r = ui.add(egui::TextEdit::singleline(text).desired_width(f32::INFINITY).hint_text(t!("Nickname"))).with_edit_menu();
                 r.request_focus();
                 ui.add_space(10.0);
-                ui.horizontal(|ui| {
-                    let save = w::button(ui, &t, None, t!("Save"), w::Kind::Primary, w::Size::Sm).clicked() || ui.input(|i| i.key_pressed(egui::Key::Enter));
+                crate::client_look::button_row(ui, &t, |ui| {
+                    let save = crate::client_look::action(ui, &t, None, t!("Save"), w::Kind::Primary, w::Size::Sm).clicked() || ui.input(|i| i.key_pressed(egui::Key::Enter));
                     if save {
                         let nick = text.trim().to_string();
                         app.client.send(Command::SetNickname { steam_id: *id, nickname: (!nick.is_empty()).then_some(nick) });
                         close = true;
                     }
-                    if w::button(ui, &t, None, t!("Cancel"), w::Kind::Ghost, w::Size::Sm).clicked() {
+                    if crate::client_look::action(ui, &t, None, t!("Cancel"), w::Kind::Ghost, w::Size::Sm).clicked() {
                         close = true;
                     }
                 });
             }
             FriendDialog::Server { name, game, addr } => {
                 let game_name = app.state.app_name(*game).unwrap_or_default().to_string();
-                ui.add(egui::Label::new(w::text_bold(t!("{name}'s server", name = name), sz(&t, 17.0), t.text)).wrap());
+                crate::client_look::title(ui, &t, w::text_bold(t!("{name}'s server", name = name), sz(&t, 17.0), t.text));
                 ui.label(w::text(&game_name, sz(&t, 12.5), t.text_dim));
                 ui.add_space(8.0);
                 match app.state.servers.get(addr.as_str()) {
@@ -1661,44 +1669,44 @@ pub fn friend_dialogs(app: &mut SteamApp, ctx: &egui::Context) {
                     }
                 });
                 ui.add_space(10.0);
-                ui.horizontal(|ui| {
+                crate::client_look::button_row(ui, &t, |ui| {
                     if let Some(g) = app.local.games.iter().find(|g| g.app_id == *game) {
-                        if w::button(ui, &t, Some(icons::PLAY), t!("Join"), w::Kind::Primary, w::Size::Sm).clicked() {
+                        if crate::client_look::action(ui, &t, Some(icons::PLAY), t!("Join"), w::Kind::Primary, w::Size::Sm).clicked() {
                             app.client.send(Command::Launch { app_id: *game, install_dir: g.install_dir.clone(), args: client::LaunchArgs::connect(format!("+connect {addr}")) });
                             close = true;
                         }
                     }
-                    if w::button(ui, &t, Some(icons::REFRESH), t!("Refresh"), w::Kind::Secondary, w::Size::Sm).clicked() {
+                    if crate::client_look::action(ui, &t, Some(icons::REFRESH), t!("Refresh"), w::Kind::Secondary, w::Size::Sm).clicked() {
                         app.client.send(Command::QueryServer { addr: addr.clone() });
                     }
-                    if w::button(ui, &t, None, t!("Close"), w::Kind::Ghost, w::Size::Sm).clicked() {
+                    if crate::client_look::action(ui, &t, None, t!("Close"), w::Kind::Ghost, w::Size::Sm).clicked() {
                         close = true;
                     }
                 });
             }
             FriendDialog::Remove { id, name } => {
-                ui.add(egui::Label::new(w::text_bold(t!("Remove {name} from your friends?", name = name), sz(&t, 17.0), t.text)).wrap());
+                crate::client_look::title(ui, &t, w::text_bold(t!("Remove {name} from your friends?", name = name), sz(&t, 17.0), t.text));
                 ui.add_space(12.0);
-                ui.horizontal(|ui| {
-                    if w::button(ui, &t, None, t!("Remove friend"), w::Kind::Danger, w::Size::Sm).clicked() {
+                crate::client_look::button_row(ui, &t, |ui| {
+                    if crate::client_look::action(ui, &t, None, t!("Remove friend"), w::Kind::Danger, w::Size::Sm).clicked() {
                         app.client.send(Command::RemoveFriend { steam_id: *id });
                         close = true;
                     }
-                    if w::button(ui, &t, None, t!("Cancel"), w::Kind::Ghost, w::Size::Sm).clicked() {
+                    if crate::client_look::action(ui, &t, None, t!("Cancel"), w::Kind::Ghost, w::Size::Sm).clicked() {
                         close = true;
                     }
                 });
             }
             FriendDialog::Block { id, name } => {
-                ui.add(egui::Label::new(w::text_bold(t!("Block all communication with {name}?", name = name), sz(&t, 17.0), t.text)).wrap());
+                crate::client_look::title(ui, &t, w::text_bold(t!("Block all communication with {name}?", name = name), sz(&t, 17.0), t.text));
                 ui.add(egui::Label::new(w::text(t!("They'll be removed from your friends and can't message you or invite you."), sz(&t, 12.5), t.text_dim)).wrap());
                 ui.add_space(12.0);
-                ui.horizontal(|ui| {
-                    if w::button(ui, &t, None, t!("Block"), w::Kind::Danger, w::Size::Sm).clicked() {
+                crate::client_look::button_row(ui, &t, |ui| {
+                    if crate::client_look::action(ui, &t, None, t!("Block"), w::Kind::Danger, w::Size::Sm).clicked() {
                         app.client.send(Command::BlockFriend { steam_id: *id, block: true });
                         close = true;
                     }
-                    if w::button(ui, &t, None, t!("Cancel"), w::Kind::Ghost, w::Size::Sm).clicked() {
+                    if crate::client_look::action(ui, &t, None, t!("Cancel"), w::Kind::Ghost, w::Size::Sm).clicked() {
                         close = true;
                     }
                 });
@@ -1722,9 +1730,9 @@ pub fn new_look_prompt(app: &mut SteamApp, ctx: &egui::Context, actions: &mut Ve
     let t = app.prefs.theme.clone();
     let new = ui::themes::default_theme();
     let mut answer: Option<bool> = None;
-    egui::Modal::new(egui::Id::unique("new-look")).show(ctx, |ui| {
+    crate::client_look::modal(&t, egui::Id::unique("new-look")).show(ctx, |ui| {
         ui.set_width(560.0);
-        ui.label(w::heading_m(&t, t!("A new look for SteamInRust"), t.text));
+        crate::client_look::title(ui, &t, w::heading_m(&t, t!("A new look for SteamInRust"), t.text));
         ui.add_space(4.0);
         ui.add(egui::Label::new(w::body_m(&t, t!("SteamInRust has a fresh design. Want to try it? You can switch back any time in Settings → Appearance."), t.text_dim)).wrap());
         ui.add_space(14.0);
@@ -1744,11 +1752,11 @@ pub fn new_look_prompt(app: &mut SteamApp, ctx: &egui::Context, actions: &mut Ve
             }
         });
         ui.add_space(16.0);
-        ui.horizontal(|ui| {
-            if w::button(ui, &t, None, t!("Try the new look"), w::Kind::Primary, w::Size::Md).clicked() {
+        crate::client_look::button_row(ui, &t, |ui| {
+            if crate::client_look::action(ui, &t, None, t!("Try the new look"), w::Kind::Primary, w::Size::Md).clicked() {
                 answer = Some(true);
             }
-            if w::button(ui, &t, None, t!("Keep my current look"), w::Kind::Secondary, w::Size::Md).clicked() {
+            if crate::client_look::action(ui, &t, None, t!("Keep my current look"), w::Kind::Secondary, w::Size::Md).clicked() {
                 answer = Some(false);
             }
         });

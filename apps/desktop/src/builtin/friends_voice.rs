@@ -201,7 +201,7 @@ fn person(ui: &mut Ui, t: &Theme, ctx: &mut Ctx, who: &Participant, size: f32, c
         return;
     }
     let resp = resp.on_hover_cursor(egui::CursorIcon::PointingHand);
-    egui::Popup::from_toggle_button_response(&resp).close_behavior(egui::PopupCloseBehavior::CloseOnClickOutside).show(|ui| {
+    egui::Popup::from_toggle_button_response(&resp).close_behavior(egui::PopupCloseBehavior::CloseOnClickOutside).show(|ui| { w::menu_panel(ui, t, |ui| {
         ui.set_min_width(t.dense(210.0));
         ui.label(super::strong(t, &name, t.text));
         ui.label(w::body_s(t, t!("Volume for this person"), t.text_dim));
@@ -219,6 +219,7 @@ fn person(ui: &mut Ui, t: &Theme, ctx: &mut Ctx, who: &Participant, size: f32, c
                 send(ctx, VoiceOp::SetPersonVolume(who.steam_id, 1.0));
             }
         });
+});
     });
 }
 

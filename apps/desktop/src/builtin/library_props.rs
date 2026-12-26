@@ -360,10 +360,14 @@ impl Library {
                     .launch_index
                     .and_then(|idx| launch_choices.iter().find(|(i, _)| *i == idx).map(|(_, l)| l.clone()))
                     .unwrap_or_else(|| t!("Default").to_string());
-                egui::ComboBox::from_id_salt(("game-launch-opt", app)).selected_text(current).width(ui.available_width().min(360.0)).show_ui(ui, |ui| {
-                    ui.selectable_value(&mut s.launch_index, None, t!("Default"));
+                w::combo(ui, t, ("game-launch-opt", app), &current, Some(ui.available_width().min(360.0)), |ui| {
+                    if w::option(ui, t, s.launch_index.is_none(), t!("Default")) {
+                        s.launch_index = None;
+                    }
                     for (idx, label) in &launch_choices {
-                        ui.selectable_value(&mut s.launch_index, Some(*idx), label);
+                        if w::option(ui, t, s.launch_index == Some(*idx), label) {
+                            s.launch_index = Some(*idx);
+                        }
                     }
                 });
             });
@@ -383,10 +387,14 @@ impl Library {
         if !langs.is_empty() {
             section(ui, t, t!("Language"), t!("Which language to download for this game."), |ui| {
                 let current = if s.language.is_empty() { t!("Same as SteamInRust").to_string() } else { s.language.clone() };
-                egui::ComboBox::from_id_salt(("game-lang", app)).selected_text(current).width(ui.available_width().min(240.0)).show_ui(ui, |ui| {
-                    ui.selectable_value(&mut s.language, String::new(), t!("Same as SteamInRust"));
+                w::combo(ui, t, ("game-lang", app), &current, Some(ui.available_width().min(240.0)), |ui| {
+                    if w::option(ui, t, s.language.is_empty(), t!("Same as SteamInRust")) {
+                        s.language.clear();
+                    }
                     for l in &langs {
-                        ui.selectable_value(&mut s.language, l.clone(), l);
+                        if w::option(ui, t, s.language == *l, l) {
+                            s.language = l.clone();
+                        }
                     }
                 });
             });
@@ -759,14 +767,13 @@ impl Library {
         let size_dd_w = 148.0;
         let one_row = search_w + choices_w(ui, t, &sorts) + size_dd_w + select_w + gap * 4.0 <= ui.available_width();
         let mut size_combo = |ui: &mut Ui| {
-            egui::ComboBox::from_id_salt(("ws-size-filter", app))
-                .selected_text(size_label)
-                .width(size_dd_w)
-                .show_ui(ui, |ui| {
-                    for &(val, label) in &sizes {
-                        ui.selectable_value(&mut props.ws_size, val, label);
+            w::combo(ui, t, ("ws-size-filter", app), size_label, Some(size_dd_w), |ui| {
+                for &(val, label) in &sizes {
+                    if w::option(ui, t, props.ws_size == val, label) {
+                        props.ws_size = val;
                     }
-                });
+                }
+            });
         };
         let mut select = |ui: &mut Ui| {
             let label = if props.ws_selecting { t!("Done") } else { t!("Select") };
@@ -985,16 +992,16 @@ impl Library {
             let n = props.ws_selected.len();
             let mut go = false;
             let mut cancel = false;
-            egui::Modal::new(egui::Id::unique(("ws-confirm", app))).show(ui.ctx(), |ui| {
+            crate::client_look::modal(t, egui::Id::unique(("ws-confirm", app))).show(ui.ctx(), |ui| {
                 ui.set_width(380.0);
-                ui.label(w::heading_s(t, t!("Unsubscribe from {n} items?", n = n), t.text));
+                crate::client_look::title(ui, t, w::heading_s(t, t!("Unsubscribe from {n} items?", n = n), t.text));
                 ui.add(egui::Label::new(w::body_m(t, t!("They'll be removed from this game and their files deleted. You can subscribe again later from the Workshop."), t.text_dim)).wrap());
                 ui.add_space(12.0);
-                ui.horizontal(|ui| {
-                    if w::button(ui, t, Some(icons::TRASH), t!("Unsubscribe"), w::Kind::Danger, w::Size::Md).clicked() {
+                crate::client_look::button_row(ui, t, |ui| {
+                    if crate::client_look::action(ui, t, Some(icons::TRASH), t!("Unsubscribe"), w::Kind::Danger, w::Size::Md).clicked() {
                         go = true;
                     }
-                    if w::button(ui, t, None, t!("Cancel"), w::Kind::Ghost, w::Size::Md).clicked() {
+                    if crate::client_look::action(ui, t, None, t!("Cancel"), w::Kind::Ghost, w::Size::Md).clicked() {
                         cancel = true;
                     }
                 });

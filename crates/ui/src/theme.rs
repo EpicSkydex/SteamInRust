@@ -803,6 +803,8 @@ pub struct Components {
     /// Popup menus' frame.
     pub menu: Component,
     pub menu_item: Component,
+    /// Dialogs' box, where the header is laid out like the client's.
+    pub dialog: Component,
     pub top_bar: Component,
     pub page_bar: Component,
     pub status_bar: Component,
@@ -1259,6 +1261,7 @@ impl Theme {
         }
 
         ctx.set_visuals(v);
+        ctx.data_mut(|d| d.insert_temp(egui::Id::unique("theme-applied"), std::sync::Arc::new(self.clone())));
         let sp = self.spacing.clone();
         let text = self.typography.clone();
         let interact = self.dense(32.0);
@@ -1287,6 +1290,11 @@ impl Theme {
             ]
             .into();
         });
+    }
+
+    /// The theme last applied to `ctx`, for shared pieces that aren't handed one.
+    pub fn current(ctx: &egui::Context) -> Option<std::sync::Arc<Theme>> {
+        ctx.data(|d| d.get_temp(egui::Id::unique("theme-applied")))
     }
 
     fn font_key(&self) -> String {
@@ -1324,6 +1332,7 @@ impl Components {
             ("check", &self.check),
             ("menu", &self.menu),
             ("menu_item", &self.menu_item),
+            ("dialog", &self.dialog),
             ("top_bar", &self.top_bar),
             ("page_bar", &self.page_bar),
             ("status_bar", &self.status_bar),

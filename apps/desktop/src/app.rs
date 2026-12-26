@@ -1160,17 +1160,18 @@ impl SteamApp {
             .and_then(|id| self.state.app_name(id).map(String::from))
             .unwrap_or_default();
         let (mut exit, mut tray, mut cancel) = (false, false, false);
-        egui::Modal::new(egui::Id::unique("confirm-exit")).show(ctx, |ui| {
-            ui.set_width(420.0);
-            ui.label(ui::widgets::text_bold(i18n::tr("A download is in progress"), 18.0, t.text));
+        crate::client_look::modal(&t, egui::Id::unique("confirm-exit")).show(ctx, |ui| {
+            // The client's buttons are one row at the right: room for all three.
+            ui.set_width(if ui::widgets::client_menus(&t) { t.px(560.0) } else { 420.0 });
+            crate::client_look::title(ui, &t, ui::widgets::text_bold(i18n::tr("A download is in progress"), 18.0, t.text));
             ui.add_space(6.0);
             let body = i18n::trf("{game} is still downloading. If you exit, it continues the next time you open SteamInRust.", &[("game", name.clone())]);
             ui.add(egui::Label::new(ui::widgets::text(body, 13.5, t.text_dim)).wrap());
             ui.add_space(14.0);
-            ui.horizontal(|ui| {
-                exit = ui::widgets::button(ui, &t, Some(ui::icons::POWER), i18n::tr("Exit anyway"), ui::widgets::Kind::Danger, ui::widgets::Size::Md).clicked();
-                tray = ui::widgets::button(ui, &t, None, i18n::tr("Keep downloading in the tray"), ui::widgets::Kind::Secondary, ui::widgets::Size::Md).clicked();
-                cancel = ui::widgets::button(ui, &t, None, i18n::tr("Cancel"), ui::widgets::Kind::Ghost, ui::widgets::Size::Md).clicked();
+            crate::client_look::button_row(ui, &t, |ui| {
+                exit = crate::client_look::action(ui, &t, Some(ui::icons::POWER), i18n::tr("Exit anyway"), ui::widgets::Kind::Danger, ui::widgets::Size::Md).clicked();
+                tray = crate::client_look::action(ui, &t, None, i18n::tr("Keep downloading in the tray"), ui::widgets::Kind::Secondary, ui::widgets::Size::Md).clicked();
+                cancel = crate::client_look::action(ui, &t, None, i18n::tr("Cancel"), ui::widgets::Kind::Ghost, ui::widgets::Size::Md).clicked();
             });
         });
         if exit {

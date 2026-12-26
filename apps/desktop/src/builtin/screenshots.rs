@@ -792,16 +792,16 @@ impl Screenshots {
         };
         let mut close = false;
         let mut go = false;
-        egui::Modal::new(egui::Id::unique("shots-confirm")).show(ui.ctx(), |ui| {
+        crate::client_look::modal(t, egui::Id::unique("shots-confirm")).show(ui.ctx(), |ui| {
             ui.set_width(t.dense(440.0));
-            ui.label(w::heading_s(t, title, t.text));
+            crate::client_look::title(ui, t, w::heading_s(t, title, t.text));
             ui.add_space(t.spacing.xs);
             ui.add(egui::Label::new(w::body_m(t, body, t.text_dim)).wrap());
             ui.add_space(t.spacing.md);
-            ui.horizontal(|ui| {
+            crate::client_look::button_row(ui, t, |ui| {
                 let kind = if danger { w::Kind::Danger } else { w::Kind::Primary };
-                go = w::button(ui, t, None, label, kind, w::Size::Md).clicked();
-                close = w::button(ui, t, None, t!("Cancel"), w::Kind::Secondary, w::Size::Md).clicked();
+                go = crate::client_look::action(ui, t, None, label, kind, w::Size::Md).clicked();
+                close = crate::client_look::action(ui, t, None, t!("Cancel"), w::Kind::Secondary, w::Size::Md).clicked();
             });
         });
         if go {

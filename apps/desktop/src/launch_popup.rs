@@ -168,7 +168,7 @@ pub fn show(app: &mut SteamApp, ctx: &egui::Context) {
         let (app_id, name, stage) = (v.app_id, v.name.clone(), v.stage.clone());
         let (mut close, mut stop, mut show_main, mut report) = (false, false, false, None);
         egui::CentralPanel::default()
-            .frame(egui::Frame::new().fill(t.chrome).stroke(Stroke::new(1.0, t.border)).inner_margin(Margin::same(18)))
+            .frame(egui::Frame::new().fill(if w::client_menus(&t) { w::solid_fill(&t, &t.components.dialog) } else { t.chrome }).stroke(Stroke::new(1.0, t.border)).inner_margin(Margin::same(18)))
             .show(ui, |ui| {
                 ui.horizontal(|ui| {
                     let (r, _) = ui.allocate_exact_size(vec2(160.0, 75.0), Sense::hover());
@@ -198,19 +198,19 @@ pub fn show(app: &mut SteamApp, ctx: &egui::Context) {
                 });
                 ui.with_layout(Layout::bottom_up(Align::Max), |ui| {
                     ui.horizontal(|ui| {
-                        if w::button(ui, &t, None, t!("Close"), w::Kind::Ghost, w::Size::Sm).clicked() {
+                        if crate::client_look::action(ui, &t, None, t!("Close"), w::Kind::Ghost, w::Size::Sm).clicked() {
                             close = true;
                         }
                         if let Some(ShownStage::Failed(err)) = &stage {
-                            if w::button(ui, &t, Some(icons::WARNING), t!("Report issue"), w::Kind::Secondary, w::Size::Sm).clicked() {
+                            if crate::client_look::action(ui, &t, Some(icons::WARNING), t!("Report issue"), w::Kind::Secondary, w::Size::Sm).clicked() {
                                 report = Some(err.clone());
                             }
                         }
-                        if matches!(stage, Some(ShownStage::Waiting)) && w::button(ui, &t, Some(icons::CLOUD_CHECK), t!("Choose"), w::Kind::Primary, w::Size::Sm).clicked() {
+                        if matches!(stage, Some(ShownStage::Waiting)) && crate::client_look::action(ui, &t, Some(icons::CLOUD_CHECK), t!("Choose"), w::Kind::Primary, w::Size::Sm).clicked() {
                             show_main = true;
                         }
                         let launching = matches!(stage, Some(ShownStage::Launching | ShownStage::Running));
-                        if launching && w::button(ui, &t, Some(icons::STOP), t!("Cancel"), w::Kind::Danger, w::Size::Sm).clicked() {
+                        if launching && crate::client_look::action(ui, &t, Some(icons::STOP), t!("Cancel"), w::Kind::Danger, w::Size::Sm).clicked() {
                             stop = true;
                             close = true;
                         }

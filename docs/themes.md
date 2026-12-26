@@ -397,6 +397,7 @@ then `pressed` while clicked and `disabled` when it can't be used.
 | `check` | check boxes: `selected` is checked, its `text` the check mark |
 | `menu` | popup menus' frame (`normal` only) |
 | `menu_item` | rows in menus |
+| `dialog` | dialogs' box, where the header is laid out like the client's (`text` is the title's color) |
 | `top_bar` | the top bar (`normal`; `border` draws a line under it) |
 | `page_bar` | the page bar |
 | `status_bar` | the bottom bar (`border` draws a line over it) |

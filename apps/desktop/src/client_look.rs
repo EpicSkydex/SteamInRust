@@ -107,3 +107,66 @@ pub fn menu(t: &Theme, r: &Response, add: impl FnOnce(&mut Ui)) {
         add(ui)
     });
 }
+
+/// A dialog: the client's dark flat box, or `egui::Modal`'s own.
+pub fn modal(t: &Theme, id: egui::Id) -> egui::Modal {
+    let m = egui::Modal::new(id);
+    if w::client_menus(t) { m.frame(dialog_frame(t)) } else { m }
+}
+
+/// The box of a client dialog, also for those that are windows.
+pub fn dialog_frame(t: &Theme) -> egui::Frame {
+    w::component_frame(t, &t.components.dialog)
+}
+
+/// A dialog's heading: the client's size, or `app` as it is.
+pub fn title(ui: &mut Ui, t: &Theme, app: egui::RichText) {
+    if !w::client_menus(t) {
+        ui.add(egui::Label::new(app));
+        return;
+    }
+    let color = t.look(&t.components.dialog, Default::default()).text;
+    ui.add(egui::Label::new(egui::RichText::new(app.text()).font(egui::FontId::new(t.px(22.0), ui::theme::bold())).color(color)).wrap());
+    ui.add_space(t.px(10.0));
+}
+
+/// The row of buttons under a dialog, the main one first; the client puts it
+/// at the bottom right.
+pub fn button_row(ui: &mut Ui, t: &Theme, add: impl FnOnce(&mut Ui)) {
+    if !w::client_menus(t) {
+        ui.horizontal(add);
+        return;
+    }
+    ui.add_space(t.px(8.0));
+    let id = ui.scope_id().with("dialog-buttons");
+    // How wide the buttons were last frame says where they start.
+    let was: f32 = ui.data(|d| d.get_temp(id)).unwrap_or(0.0);
+    ui.horizontal(|ui| {
+        ui.spacing_mut().item_spacing.x = t.px(10.0);
+        ui.add_space((ui.available_width() - was).max(0.0));
+        let start = ui.cursor().left();
+        add(ui);
+        let now = ui.min_rect().right() - start;
+        if (now - was).abs() > 0.5 {
+            ui.data_mut(|d| d.insert_temp(id, now));
+            ui.ctx().request_repaint();
+        }
+    });
+}
+
+/// A button of a dialog: `w::button`, or the client's, which has no icon and
+/// is blue for the action and grey for the way out.
+pub fn action(ui: &mut Ui, t: &Theme, icon: Option<&str>, label: &str, kind: w::Kind, size: w::Size) -> Response {
+    if !w::client_menus(t) {
+        return w::button(ui, t, icon, label, kind, size);
+    }
+    let kind = match kind {
+        w::Kind::Ghost | w::Kind::Tertiary | w::Kind::Secondary => w::Kind::Secondary,
+        _ => w::Kind::Primary,
+    };
+    let fs = t.px(14.0);
+    let family = t.font_of(w::button_style(t, kind)).family;
+    let text = ui.painter().layout_no_wrap(label.to_string(), egui::FontId::new(fs, family), Color32::PLACEHOLDER).size().x;
+    let pad = ((t.px(120.0) - text) / 2.0).max(t.px(20.0));
+    w::button_sized(ui, t, None, label, kind, t.px(32.0), fs, pad)
+}

@@ -63,7 +63,7 @@ pub(super) fn composer(ui: &mut Ui, t: &Theme, env: &Env, to: ChatTarget, input:
                 if preview.as_deref() == Some("picker") {
                     egui::Popup::open_id(ui.ctx(), egui::Id::unique(("chat-picker", to)));
                 }
-                egui::Popup::menu(&smile).id(egui::Id::unique(("chat-picker", to))).close_behavior(egui::PopupCloseBehavior::CloseOnClickOutside).show(|ui| picker(ui, t, env, to, input, mem));
+                egui::Popup::menu(&smile).id(egui::Id::unique(("chat-picker", to))).close_behavior(egui::PopupCloseBehavior::CloseOnClickOutside).show(|ui| w::menu_panel(ui, t, |ui| picker(ui, t, env, to, input, mem)));
                 ui.with_layout(Layout::left_to_right(Align::Center), |ui| {
                     let before = input.len();
                     let te = ui
@@ -578,17 +578,17 @@ fn attach_menu(ui: &mut Ui, t: &Theme, env: &Env, to: ChatTarget, mem: &mut Chat
             mem.share_trade = true;
             ui.close();
         }
-        ui.separator();
+        w::menu_line(ui, t);
         let (label, exclude): (&str, Vec<model::SteamId>) = match to {
             ChatTarget::Friend(f) => (t!("Invite a friend (makes a group chat)"), vec![f]),
             ChatTarget::Group { group, .. } => (t!("Invite a friend"), env.state.chat_group_members.get(&group).cloned().unwrap_or_default()),
         };
-        ui.menu_button(format!("{}  {label}", icons::USER_PLUS), |ui| {
+        w::sub_menu(ui, t, icons::USER_PLUS, label, |ui| {
             let mut friends = env.state.friend_list();
             friends.retain(|p| !exclude.contains(&p.steam_id));
             friends.sort_by_key(|p| (p.state == model::PersonaState::Offline, p.display_name().to_lowercase()));
             if friends.is_empty() {
-                ui.label(w::body_s(t, t!("Everyone's already here"), t.text_dim));
+                w::menu_note(ui, t, w::body_s(t, t!("Everyone's already here"), t.text_dim));
             }
             egui::ScrollArea::vertical().max_height(t.dense(300.0)).show(ui, |ui| {
                 for p in friends {

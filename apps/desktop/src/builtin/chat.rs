@@ -355,7 +355,7 @@ fn actions(ui: &mut Ui, t: &Theme, env: &Env, to: ChatTarget, m: &Msg, name: &st
     let react = small(&mut child, icons::SMILEY, t!("React"));
     let more = small(&mut child, icons::DOTS, t!("More"));
     egui::Popup::menu(&react).id(menu_id.with("react")).show(|ui| {
-        if let Some((name, sticker)) = input::reaction_grid(ui, t, env, mem) {
+        if let Some((name, sticker)) = w::menu_panel(ui, t, |ui| input::reaction_grid(ui, t, env, mem)) {
             env.client.send(Command::ReactToMessage { to, time: m.time as u32, ordinal: m.ordinal, reaction: name, sticker, add: true });
             ui.close();
         }
@@ -375,7 +375,7 @@ fn message_menu(ui: &mut Ui, t: &Theme, env: &Env, to: ChatTarget, m: &Msg, name
             ui.close();
         }
         if m.from != env.state.steam_id {
-            ui.separator();
+            w::menu_line(ui, t);
             if w::menu_item_tinted(ui, t, icons::WARNING, t!("Report…"), Some(t.danger)).clicked() {
                 mem.report = Some(Report { from: m.from, time: m.time, ordinal: m.ordinal, reason: 28, text: String::new() });
                 ui.close();
@@ -435,9 +435,9 @@ fn report_dialog(ui: &mut Ui, t: &Theme, env: &Env, to: ChatTarget, mem: &mut Ch
     let Some(r) = mem.report.as_mut() else { return };
     let mut close = false;
     let width = (ui.ctx().content_rect().width() - 64.0).clamp(240.0, 420.0);
-    egui::Modal::new(egui::Id::unique(("report-message", r.time, r.ordinal))).show(ui.ctx(), |ui| {
+    crate::client_look::modal(t, egui::Id::unique(("report-message", r.time, r.ordinal))).show(ui.ctx(), |ui| {
         ui.set_width(width);
-        ui.label(w::heading_s(t, t!("Report this message"), t.text));
+        crate::client_look::title(ui, t, w::heading_s(t, t!("Report this message"), t.text));
         ui.add(egui::Label::new(w::body_s(t, t!("Steam's moderators will see the message and who sent it. They won't be told who reported it."), t.text_dim)).wrap());
         ui.add_space(t.spacing.sm);
         for (code, label) in reasons() {
@@ -446,12 +446,12 @@ fn report_dialog(ui: &mut Ui, t: &Theme, env: &Env, to: ChatTarget, mem: &mut Ch
         ui.add_space(t.spacing.sm);
         ui.add(egui::TextEdit::multiline(&mut r.text).hint_text(t!("Anything else they should know (optional)")).desired_rows(2).desired_width(f32::INFINITY));
         ui.add_space(t.spacing.md);
-        ui.horizontal(|ui| {
-            if w::button(ui, t, Some(icons::WARNING), t!("Report"), w::Kind::Danger, w::Size::Sm).clicked() {
+        crate::client_look::button_row(ui, t, |ui| {
+            if crate::client_look::action(ui, t, Some(icons::WARNING), t!("Report"), w::Kind::Danger, w::Size::Sm).clicked() {
                 env.client.send(Command::ReportMessage { to, from: r.from, time: r.time as u32, ordinal: r.ordinal, reason: r.reason, text: r.text.trim().to_string(), language: env.language.clone() });
                 close = true;
             }
-            if w::button(ui, t, None, t!("Cancel"), w::Kind::Ghost, w::Size::Sm).clicked() {
+            if crate::client_look::action(ui, t, None, t!("Cancel"), w::Kind::Ghost, w::Size::Sm).clicked() {
                 close = true;
             }
         });

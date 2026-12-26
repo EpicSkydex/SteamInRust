@@ -127,14 +127,19 @@ impl Library {
         let width = (screen.right() - margin - left).clamp(280.0, 860.0);
         let x = r.rect.center().x.clamp(left + width / 2.0, (screen.right() - margin - width / 2.0).max(left + width / 2.0));
         let anchor = Rect::from_min_max(pos2(x - 1.0, r.rect.top()), pos2(x + 1.0, r.rect.bottom()));
-        egui::Popup::from_toggle_button_response(r)
+        // The client's is a dark panel: the menu fill would swallow the boxes.
+        let client = w::client_menus(t);
+        let pad = if client { t.px(24.0) } else { t.spacing.md };
+        let popup = egui::Popup::from_toggle_button_response(r);
+        let popup = if client { popup.frame(crate::client_look::dialog_frame(t)) } else { popup };
+        popup
             .anchor(egui::PopupAnchor::ParentRect(anchor))
             .align(egui::RectAlign::BOTTOM)
             .align_alternatives(&[egui::RectAlign::BOTTOM])
             .close_behavior(egui::PopupCloseBehavior::CloseOnClickOutside)
             .width(width)
             .show(|ui| {
-                ui.set_width(width - t.spacing.md * 2.0);
+                ui.set_width(width - pad * 2.0);
                 self.adv_panel(ui, t, ctx)
             });
         let open = egui::Popup::is_id_open(&r.ctx, egui::Popup::default_response_id(r));
@@ -458,7 +463,7 @@ impl Library {
     /// Sort order and card size, in a popup.
     fn sort_button(&mut self, ui: &mut Ui, t: &Theme) {
         let r = small_box(ui, t, icons::SORT, t!("Sort"), false);
-        egui::Popup::from_toggle_button_response(&r).close_behavior(egui::PopupCloseBehavior::CloseOnClickOutside).show(|ui| {
+        egui::Popup::from_toggle_button_response(&r).close_behavior(egui::PopupCloseBehavior::CloseOnClickOutside).show(|ui| { w::menu_panel(ui, t, |ui| {
             ui.label(w::body_s(t, t!("Sort by"), t.text_dim));
             w::segmented(ui, t, &mut self.sort, &[(Sort::Name, t!("Name")), (Sort::Added, t!("Added")), (Sort::Recent, t!("Recent")), (Sort::Playtime, t!("Hours")), (Sort::Size, t!("Size"))]);
             ui.add_space(t.spacing.sm);
@@ -471,6 +476,7 @@ impl Library {
                 ui.label(w::body_s(t, t!("Tile size"), t.text_dim));
                 ui.add(egui::Slider::new(&mut self.tile, 110.0..=260.0).show_value(false));
             }
+});
         });
     }
 

@@ -80,10 +80,11 @@ impl Store {
         ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
             ui.spacing_mut().item_spacing.x = t.spacing.sm - 1.0;
             let gear = w::icon_box(ui, &t, icons::GEAR, t!("Store preferences"), false);
-            egui::Popup::from_toggle_button_response(&gear).close_behavior(egui::PopupCloseBehavior::CloseOnClickOutside).width(t.dense(440.0)).show(|ui| {
+            egui::Popup::from_toggle_button_response(&gear).close_behavior(egui::PopupCloseBehavior::CloseOnClickOutside).width(t.dense(440.0)).show(|ui| { w::menu_panel(ui, &t, |ui| {
                 use extensions::Extension;
                 ui.spacing_mut().item_spacing.y = t.spacing.xs;
                 self.settings(ui, ctx);
+});
             });
             let cart = ctx.state.cart.as_ref().map(|c| c.len()).unwrap_or(0);
             let r = w::sub_tab(ui, &t, t!("Cart"), v == View::Cart);

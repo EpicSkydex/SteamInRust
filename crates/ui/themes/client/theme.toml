@@ -142,6 +142,13 @@ hover = { fill = "#DCDEDF", text = "#3D4450", icon = "#3D4450" }
 pressed = { fill = "#C4C7C9", text = "#3D4450", icon = "#3D4450" }
 selected = { fill = "#DCDEDF", text = "#3D4450", icon = "#3D4450" }
 
+[components.dialog]
+padding = [24, 24]
+radius = "none"
+border = 1
+shadow = { offset = [0, 8], blur = 32, color = "#000000A0" }
+normal = { fill = "#25282E", text = "white", border = "#3D4450" }
+
 [components.input]
 normal = { fill = "#32353C", text = "text", icon = "#828488" }
 selected = { border = "#8B929A66" }
@@ -253,3 +260,7 @@ radius = "small"
 text = { size = 16, weight = "medium" }
 normal = { fill = "surface", text = "text" }
 hover = { fill = "#2A2E37" }
+
+# Unticked boxes show on the grey of menus too.
+[components.check]
+normal = { fill = "#25282E", border = "#6D757D", text = "chrome" }

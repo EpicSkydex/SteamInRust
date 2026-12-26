@@ -858,9 +858,9 @@ impl Library {
     fn naming_dialog(&mut self, ui: &mut Ui, t: &Theme) {
         let Some((index, name, _)) = &mut self.naming else { return };
         let mut done = None;
-        egui::Modal::new(egui::Id::unique("collection-name")).show(ui.ctx(), |ui| {
+        crate::client_look::modal(t, egui::Id::unique("collection-name")).show(ui.ctx(), |ui| {
             ui.set_width(360.0);
-            ui.label(w::heading_s(t, if index.is_some() { t!("Rename collection") } else { t!("New collection") }, t.text));
+            crate::client_look::title(ui, t, w::heading_s(t, if index.is_some() { t!("Rename collection") } else { t!("New collection") }, t.text));
             ui.add_space(8.0);
             let r = ui.add(egui::TextEdit::singleline(name).hint_text(t!("Name, e.g. Co-op with friends")).desired_width(f32::INFINITY).margin(vec2(10.0, 8.0))).with_edit_menu();
             if !r.has_focus() && name.is_empty() {
@@ -868,13 +868,13 @@ impl Library {
             }
             let enter = r.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter));
             ui.add_space(10.0);
-            ui.horizontal(|ui| {
+            crate::client_look::button_row(ui, t, |ui| {
                 let ok = !name.trim().is_empty();
-                let save = ui.add_enabled_ui(ok, |ui| w::button(ui, t, Some(icons::CHECK), t!("Save"), w::Kind::Primary, w::Size::Md)).inner.clicked();
+                let save = ui.add_enabled_ui(ok, |ui| crate::client_look::action(ui, t, Some(icons::CHECK), t!("Save"), w::Kind::Primary, w::Size::Md)).inner.clicked();
                 if ok && (save || enter) {
                     done = Some(true);
                 }
-                if w::button(ui, t, None, t!("Cancel"), w::Kind::Ghost, w::Size::Md).clicked() {
+                if crate::client_look::action(ui, t, None, t!("Cancel"), w::Kind::Ghost, w::Size::Md).clicked() {
                     done = Some(false);
                 }
             });
@@ -910,7 +910,7 @@ impl Library {
         let dir = ctx.local.games.iter().find(|g| g.app_id == app).map(|g| g.install_dir.clone());
         let names: Vec<String> = hold.report.conflicts.iter().map(|c| c.name.clone()).collect();
         let mut choice = None;
-        egui::Modal::new(egui::Id::unique(("cloud-conflict", app))).show(ui.ctx(), |ui| {
+        crate::client_look::modal(t, egui::Id::unique(("cloud-conflict", app))).show(ui.ctx(), |ui| {
             ui.set_width(560.0);
             ui.horizontal(|ui| {
                 ui.label(w::text(icons::CLOUD_CHECK, t.typography.heading_l.size, t.away));
@@ -942,16 +942,16 @@ impl Library {
             ui.add_space(10.0);
             ui.horizontal_wrapped(|ui| {
                 ui.spacing_mut().item_spacing = vec2(8.0, 8.0);
-                if w::button(ui, t, Some(icons::DOWNLOAD), t!("Use the cloud's saves"), w::Kind::Primary, w::Size::Md).clicked() {
+                if crate::client_look::action(ui, t, Some(icons::DOWNLOAD), t!("Use the cloud's saves"), w::Kind::Primary, w::Size::Md).clicked() {
                     choice = Some(1);
                 }
-                if w::button(ui, t, Some(icons::DESKTOP), t!("Keep this PC's saves"), w::Kind::Secondary, w::Size::Md).clicked() {
+                if crate::client_look::action(ui, t, Some(icons::DESKTOP), t!("Keep this PC's saves"), w::Kind::Secondary, w::Size::Md).clicked() {
                     choice = Some(2);
                 }
-                if w::button(ui, t, Some(icons::PLAY), t!("Play without syncing"), w::Kind::Ghost, w::Size::Md).clicked() {
+                if crate::client_look::action(ui, t, Some(icons::PLAY), t!("Play without syncing"), w::Kind::Ghost, w::Size::Md).clicked() {
                     choice = Some(3);
                 }
-                if w::button(ui, t, None, t!("Cancel"), w::Kind::Ghost, w::Size::Md).clicked() {
+                if crate::client_look::action(ui, t, None, t!("Cancel"), w::Kind::Ghost, w::Size::Md).clicked() {
                     choice = Some(0);
                 }
             });
@@ -1070,21 +1070,41 @@ impl Library {
             } else {
                 item(ui, icons::DOWNLOAD, t!("Install"), MenuAct::Install);
             }
-            ui.separator();
+            w::menu_line(ui, t);
+            // The client's order: favorites, "Add to", "Manage" (which holds
+            // hiding and artwork there), and Properties last.
+            let client = w::client_menus(t);
             item(ui, icons::STAR, if fav { t!("Remove from favorites") } else { t!("Add to favorites") }, MenuAct::Favorite);
-            item(ui, icons::EYE, if hid { t!("Unhide") } else { t!("Hide this game") }, MenuAct::Hide);
-            if installed {
+            let manage = |ui: &mut Ui| {
                 let r = w::submenu_item(ui, t, icons::GEAR, t!("Manage"));
                 egui::containers::menu::SubMenu::new().show(ui, &r, |ui| {
                     ui.set_min_width(220.0);
                     let sub = item;
-                    sub(ui, icons::DESKTOP, t!("Add desktop shortcut"), MenuAct::Shortcut);
-                    sub(ui, icons::FOLDER, t!("Browse local files"), MenuAct::Browse);
-                    sub(ui, icons::CAMERA, t!("View screenshots"), MenuAct::Screenshots);
-                    sub(ui, icons::SHIELD, t!("Verify game files"), MenuAct::Verify);
-                    sub(ui, icons::DRIVES, t!("Move install folder…"), MenuAct::MoveFolder);
-                    sub(ui, icons::TRASH, t!("Uninstall…"), MenuAct::Uninstall);
+                    if installed {
+                        sub(ui, icons::DESKTOP, t!("Add desktop shortcut"), MenuAct::Shortcut);
+                        if client {
+                            sub(ui, icons::IMAGE, t!("Set custom artwork…"), MenuAct::CustomArt);
+                        }
+                        sub(ui, icons::FOLDER, t!("Browse local files"), MenuAct::Browse);
+                        sub(ui, icons::CAMERA, t!("View screenshots"), MenuAct::Screenshots);
+                        sub(ui, icons::SHIELD, t!("Verify game files"), MenuAct::Verify);
+                        sub(ui, icons::DRIVES, t!("Move install folder…"), MenuAct::MoveFolder);
+                    } else if client {
+                        sub(ui, icons::IMAGE, t!("Set custom artwork…"), MenuAct::CustomArt);
+                    }
+                    if client {
+                        sub(ui, icons::EYE, if hid { t!("Unhide") } else { t!("Hide this game") }, MenuAct::Hide);
+                    }
+                    if installed {
+                        sub(ui, icons::TRASH, t!("Uninstall…"), MenuAct::Uninstall);
+                    }
                 });
+            };
+            if !client {
+                item(ui, icons::EYE, if hid { t!("Unhide") } else { t!("Hide this game") }, MenuAct::Hide);
+                if installed {
+                    manage(ui);
+                }
             }
             let r = w::submenu_item(ui, t, icons::STACK, t!("Add to collection"));
             egui::containers::menu::SubMenu::new().show(ui, &r, |ui| {
@@ -1098,15 +1118,22 @@ impl Library {
                     }
                 }
                 if !self.collections.is_empty() {
-                    ui.separator();
+                    w::menu_line(ui, t);
                 }
                 item(ui, icons::PLUS, t!("New collection…"), MenuAct::NewCollection);
             });
-            ui.separator();
+            if client {
+                manage(ui);
+            }
+            w::menu_line(ui, t);
             item(ui, icons::STORE, t!("Store page"), MenuAct::Store);
             item(ui, icons::COPY, &i18n::tr_dyn("Copy game title"), MenuAct::CopyTitle);
             item(ui, icons::INFO, t!("Get help with this game"), MenuAct::Help);
-            item(ui, icons::IMAGE, t!("Set custom artwork…"), MenuAct::CustomArt);
+            if client {
+                w::menu_line(ui, t);
+            } else {
+                item(ui, icons::IMAGE, t!("Set custom artwork…"), MenuAct::CustomArt);
+            }
             item(ui, icons::SLIDERS, t!("Properties…"), MenuAct::Properties);
         });
         if let Some(act) = pick.get() {
@@ -1392,9 +1419,9 @@ impl Library {
         let Some(g) = &mut self.adding else { return };
         let mut close = false;
         let mut add = false;
-        egui::Modal::new(egui::Id::unique("add-game")).show(ui.ctx(), |ui| {
+        crate::client_look::modal(t, egui::Id::unique("add-game")).show(ui.ctx(), |ui| {
             ui.set_width(500.0);
-            ui.label(w::heading_s(t, t!("Add a non-Steam game"), t.text));
+            crate::client_look::title(ui, t, w::heading_s(t, t!("Add a non-Steam game"), t.text));
             ui.add_space(8.0);
             ui.label(w::body_s(t, t!("Program"), t.text_dim));
             ui.horizontal(|ui| {
@@ -1415,12 +1442,12 @@ impl Library {
             ui.label(w::body_s(t, t!("Launch options"), t.text_dim));
             ui.add(egui::TextEdit::singleline(&mut g.args).desired_width(f32::INFINITY).margin(vec2(10.0, 8.0))).with_edit_menu();
             ui.add_space(12.0);
-            ui.horizontal(|ui| {
+            crate::client_look::button_row(ui, t, |ui| {
                 let ok = !g.exe.trim().is_empty() && !g.name.trim().is_empty();
-                if ui.add_enabled_ui(ok, |ui| w::button(ui, t, Some(icons::PLUS), t!("Add to library"), w::Kind::Primary, w::Size::Md)).inner.clicked() {
+                if ui.add_enabled_ui(ok, |ui| crate::client_look::action(ui, t, Some(icons::PLUS), t!("Add to library"), w::Kind::Primary, w::Size::Md)).inner.clicked() {
                     add = true;
                 }
-                if w::button(ui, t, None, t!("Cancel"), w::Kind::Secondary, w::Size::Md).clicked() {
+                if crate::client_look::action(ui, t, None, t!("Cancel"), w::Kind::Secondary, w::Size::Md).clicked() {
                     close = true;
                 }
             });
@@ -1570,14 +1597,25 @@ impl Library {
         if item(ui, icons::INFO, t!("Get help with this game"), t.text) {
             ctx.navigate("support", Some(format!("game:{id}")));
         }
-        if item(ui, icons::SLIDERS, t!("Properties…"), t.text) {
-            self.props = Some(props::Props { app: id, tab: props::PropTab::General, ..Default::default() });
+        // Properties comes last in the client, after uninstalling.
+        let client = w::client_menus(t);
+        let properties = |this: &mut Self, ui: &mut Ui| {
+            if item(ui, icons::SLIDERS, t!("Properties…"), t.text) {
+                this.props = Some(props::Props { app: id, tab: props::PropTab::General, ..Default::default() });
+            }
+        };
+        if !client {
+            properties(self, ui);
         }
         if installed.is_some() {
-            ui.separator();
+            w::menu_line(ui, t);
             if item(ui, icons::TRASH, t!("Uninstall…"), t.danger) {
                 self.dialog = Some(Dialog::Uninstall);
             }
+        }
+        if client {
+            w::menu_line(ui, t);
+            properties(self, ui);
         }
     }
 
@@ -1689,7 +1727,16 @@ impl Library {
         let mut go = false;
         let mut close = false;
         let mut found: Option<std::path::PathBuf> = None;
-        egui::Modal::new(egui::Id::unique(("install", id))).show(ui.ctx(), |ui| {
+        crate::client_look::modal(t, egui::Id::unique(("install", id))).show(ui.ctx(), |ui| {
+            if w::client_menus(t) {
+                match install_client(ui, t, dlg, &name) {
+                    Some(InstallAsk::Install) => go = true,
+                    Some(InstallAsk::Cancel) => close = true,
+                    Some(InstallAsk::Folder) => choose_install_folder(dlg, ctx, &mut found),
+                    None => {}
+                }
+                return;
+            }
             ui.set_width(520.0);
             ui.horizontal(|ui| {
                 let (r, _) = ui.allocate_exact_size(vec2(150.0, 70.0), Sense::hover());
@@ -1707,26 +1754,7 @@ impl Library {
                 w::radio_value(ui, t, &mut dlg.library, lib.clone(), w::body_m(t, label, t.text));
             }
             if w::button(ui, t, Some(icons::FOLDER), t!("Choose another folder…"), w::Kind::Ghost, w::Size::Sm).clicked() {
-                if let Some(p) = rfd::FileDialog::new().pick_folder() {
-                    // Picked its steamapps or the game's folder: the library.
-                    let p = local::library_root_of(&p);
-                    if local::game_in_library(&p, id).is_some() {
-                        // Already installed there (by Steam, or a download
-                        // from before this folder was remembered).
-                        found = Some(p);
-                    } else {
-                        let _ = std::fs::create_dir_all(p.join("steamapps"));
-                        if !dlg.libraries.iter().any(|l| local::same_path(l, &p)) {
-                            dlg.libraries.push(p.clone());
-                        }
-                        let folder = ctx.state.apps.as_ref().and_then(|a| a.get(&id)).map(|o| if o.install_dir.is_empty() { o.name.clone() } else { o.install_dir.clone() });
-                        dlg.read_only.retain(|l| !local::same_path(l, &p));
-                        if !InstallDialog::writable(&p, folder.as_deref(), true) {
-                            dlg.read_only.push(p.clone());
-                        }
-                        dlg.library = p;
-                    }
-                }
+                choose_install_folder(dlg, ctx, &mut found);
             }
             if !dlg.versions.is_empty() {
                 // Each with its size, so an empty version (0 B) is plain to see.
@@ -2020,10 +2048,12 @@ impl Library {
             return;
         }
         let running = ctx.state.playing == Some(id) || local::relocate::is_moving(id);
-        egui::Modal::new(egui::Id::unique(("uninstall", id))).show(ui.ctx(), |ui| {
+        crate::client_look::modal(t, egui::Id::unique(("uninstall", id))).show(ui.ctx(), |ui| {
             ui.set_width(460.0);
-            ui.label(w::text(icons::TRASH, t.typography.heading_l.size, t.danger));
-            ui.label(w::heading_s(t, t!("Uninstall {name}?", name = name), t.text));
+            if !w::client_menus(t) {
+                ui.label(w::text(icons::TRASH, t.typography.heading_l.size, t.danger));
+            }
+            crate::client_look::title(ui, t, w::heading_s(t, t!("Uninstall {name}?", name = name), t.text));
             ui.add_space(4.0);
             let workshop = local::manage::workshop_size(g);
             ui.add(egui::Label::new(w::body_m(t, t!("This deletes {size} from:", size = ui::bytes(g.size_on_disk + workshop)), t.text_dim)).wrap());
@@ -2037,8 +2067,8 @@ impl Library {
                 ui.label(w::body_m(t, format!("{}  {}", icons::WARNING, t!("Close the game first.")), t.away));
             }
             ui.add_space(12.0);
-            ui.horizontal(|ui| {
-                let go = ui.add_enabled_ui(!running, |ui| w::button(ui, t, Some(icons::TRASH), t!("Uninstall"), w::Kind::Danger, w::Size::Md)).inner.clicked();
+            crate::client_look::button_row(ui, t, |ui| {
+                let go = ui.add_enabled_ui(!running, |ui| crate::client_look::action(ui, t, Some(icons::TRASH), t!("Uninstall"), w::Kind::Danger, w::Size::Md)).inner.clicked();
                 if go {
                     // Deleting a big game takes a while: do it in the
                     // background, with progress on the game's button.
@@ -2052,7 +2082,7 @@ impl Library {
                     self.uninstalling.insert(id, job);
                     close = true;
                 }
-                if w::button(ui, t, None, t!("Cancel"), w::Kind::Secondary, w::Size::Md).clicked() {
+                if crate::client_look::action(ui, t, None, t!("Cancel"), w::Kind::Secondary, w::Size::Md).clicked() {
                     close = true;
                 }
             });
@@ -2060,6 +2090,136 @@ impl Library {
         if close {
             self.dialog = None;
         }
+    }
+}
+
+/// What was clicked in the client's install window.
+enum InstallAsk {
+    Install,
+    Cancel,
+    /// Choose another folder…
+    Folder,
+}
+
+/// The install window as the client lays it out: the game, where to (a
+/// dropdown of the libraries), the space it takes, and the buttons.
+fn install_client(ui: &mut Ui, t: &Theme, dlg: &mut InstallDialog, name: &str) -> Option<InstallAsk> {
+    use crate::client_look as cl;
+    let mut ask = None;
+    ui.set_width(t.px(520.0));
+    ui.spacing_mut().item_spacing.y = t.px(6.0);
+    let size = dlg.size();
+    cl::title(ui, t, egui::RichText::new(t!("Install")));
+    ui.horizontal(|ui| {
+        let (r, _) = ui.allocate_exact_size(vec2(t.px(92.0), t.px(43.0)), Sense::hover());
+        w::image_or_skeleton(ui, t, r, &art::header(dlg.app), t.corner_small());
+        ui.add_space(t.px(6.0));
+        ui.vertical(|ui| {
+            ui.spacing_mut().item_spacing.y = t.px(2.0);
+            ui.add(egui::Label::new(w::text(name, t.px(16.0), t.text)).truncate());
+            if size > 0 {
+                ui.label(w::text(ui::bytes(size), t.px(13.0), t.text_dim));
+            }
+        });
+    });
+    ui.add_space(t.px(12.0));
+    ui.label(w::text(t!("Install to"), t.px(13.0), t.text_dim));
+    let free = fs4_free(&dlg.library);
+    let folder = |lib: &std::path::Path, free: Option<u64>| format!("{}   ·   {}", lib.display(), t!("{size} free", size = free.map(ui::bytes).unwrap_or_else(|| "?".into())));
+    let (rect, _) = ui.allocate_exact_size(vec2(ui.available_width(), t.px(32.0)), Sense::hover());
+    let r = cl::dropdown(ui, t, "install-to", rect, &folder(&dlg.library, free), 13.0);
+    egui::Popup::menu(&r).width(rect.width()).show(|ui| {
+        egui::ScrollArea::vertical().max_height(t.px(280.0)).show(ui, |ui| {
+            for lib in &dlg.libraries {
+                let on = *lib == dlg.library;
+                if w::menu_item(ui, t, if on { icons::CHECK } else { "" }, &folder(lib, fs4_free(lib))).clicked() {
+                    dlg.library = lib.clone();
+                    ui.close();
+                }
+            }
+            w::menu_line(ui, t);
+            if w::menu_item(ui, t, icons::FOLDER, t!("Choose another folder…")).clicked() {
+                ask = Some(InstallAsk::Folder);
+                ui.close();
+            }
+        });
+    });
+    if !dlg.versions.is_empty() {
+        ui.add_space(t.px(6.0));
+        ui.label(w::text(t!("Version"), t.px(13.0), t.text_dim));
+        // Each with its size, so an empty version (0 B) is plain to see.
+        let versions: Vec<(String, String)> = dlg
+            .versions
+            .iter()
+            .map(|(os, size)| {
+                let name = if os == "windows" { t!("Windows (Steam Play)").to_string() } else { client::download::os_name(os).to_string() };
+                (os.clone(), format!("{name}   ·   {}", ui::bytes(*size)))
+            })
+            .collect();
+        let width = ui.available_width();
+        w::select(ui, t, &mut dlg.os, &versions, width);
+    }
+    ui.add_space(t.px(10.0));
+    let free = fs4_free(&dlg.library);
+    if size > 0 {
+        ui.label(w::text(t!("Space required: {size}", size = ui::bytes(size)), t.px(13.0), t.text));
+    }
+    if let Some(free) = free {
+        ui.label(w::text(t!("Space available: {size}", size = ui::bytes(free)), t.px(13.0), t.text));
+    }
+    let warn = |ui: &mut Ui, s: String| ui.add(egui::Label::new(w::text(format!("{}  {s}", icons::WARNING), t.px(13.0), t.danger)).wrap());
+    if size > 0 {
+        if free.is_some_and(|f| f < size) {
+            warn(ui, t!("Not enough free space on this drive.").to_string());
+        }
+    } else if dlg.empty() {
+        let os = client::download::os_name(if dlg.os.is_empty() { model::THIS_OS } else { &dlg.os });
+        warn(ui, t!("Steam has no {os} files of this game for your account, so nothing would be installed.", os = os));
+    }
+    // The download would finish but the game never show as installed.
+    let read_only = dlg.read_only.contains(&dlg.library);
+    if read_only {
+        warn(ui, i18n::tr_dyn(client::download::LIBRARY_READ_ONLY).to_string());
+    }
+    ui.add_space(t.px(8.0));
+    w::check(ui, t, &mut dlg.desktop, t!("Create a desktop shortcut"));
+    ui.add_space(t.px(12.0));
+    // Nothing would be downloaded: the game would show as installed but not
+    // start.
+    let can = !(dlg.empty() || read_only);
+    cl::button_row(ui, t, |ui| {
+        if ui.add_enabled_ui(can, |ui| cl::action(ui, t, None, t!("Install"), w::Kind::Primary, w::Size::Md)).inner.clicked() {
+            ask = Some(InstallAsk::Install);
+        }
+        if cl::action(ui, t, None, t!("Cancel"), w::Kind::Secondary, w::Size::Md).clicked() {
+            ask = Some(InstallAsk::Cancel);
+        }
+    });
+    ask
+}
+
+/// "Choose another folder…" of the install window; `found` is set when the
+/// game is already in the picked one.
+fn choose_install_folder(dlg: &mut InstallDialog, ctx: &Ctx, found: &mut Option<std::path::PathBuf>) {
+    let id = dlg.app;
+    let Some(p) = rfd::FileDialog::new().pick_folder() else { return };
+    // Picked its steamapps or the game's folder: the library.
+    let p = local::library_root_of(&p);
+    if local::game_in_library(&p, id).is_some() {
+        // Already installed there (by Steam, or a download from before this
+        // folder was remembered).
+        *found = Some(p);
+    } else {
+        let _ = std::fs::create_dir_all(p.join("steamapps"));
+        if !dlg.libraries.iter().any(|l| local::same_path(l, &p)) {
+            dlg.libraries.push(p.clone());
+        }
+        let folder = ctx.state.apps.as_ref().and_then(|a| a.get(&id)).map(|o| if o.install_dir.is_empty() { o.name.clone() } else { o.install_dir.clone() });
+        dlg.read_only.retain(|l| !local::same_path(l, &p));
+        if !InstallDialog::writable(&p, folder.as_deref(), true) {
+            dlg.read_only.push(p.clone());
+        }
+        dlg.library = p;
     }
 }
 

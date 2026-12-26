@@ -256,7 +256,7 @@ impl Store {
                 }
                 if list.len() > shown {
                     let more = w::tag(ui, t, "+", None, w::TagState::Plain).on_hover_text(t!("More tags"));
-                    egui::Popup::from_toggle_button_response(&more).close_behavior(egui::PopupCloseBehavior::CloseOnClickOutside).width(320.0).show(|ui| {
+                    egui::Popup::from_toggle_button_response(&more).close_behavior(egui::PopupCloseBehavior::CloseOnClickOutside).width(320.0).show(|ui| { w::menu_panel(ui, t, |ui| {
                         ui.horizontal_wrapped(|ui| {
                             ui.spacing_mut().item_spacing = vec2(t.spacing.xs, t.spacing.xs);
                             for (id, name) in &list[shown..] {
@@ -265,6 +265,7 @@ impl Store {
                                 }
                             }
                         });
+});
                     });
                 }
             });

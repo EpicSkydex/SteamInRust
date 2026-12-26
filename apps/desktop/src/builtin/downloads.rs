@@ -719,7 +719,7 @@ impl Downloads {
                 if item(ui, icons::X, t!("Cancel download")) {
                     ctx.send(client::Command::CancelDownload { app_id: id });
                 }
-                ui.separator();
+                w::menu_line(ui, t);
             }
             Kind::Queued { .. } => {
                 if item(ui, icons::DOWNLOAD, t!("Download now")) {
@@ -739,7 +739,7 @@ impl Downloads {
                 if item(ui, icons::X, t!("Dismiss from this list")) {
                     self.dismiss(ctx, row);
                 }
-                ui.separator();
+                w::menu_line(ui, t);
             }
             Kind::Update { .. } => {
                 if item(ui, icons::X, t!("Dismiss from this list")) {

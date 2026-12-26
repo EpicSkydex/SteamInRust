@@ -385,9 +385,9 @@ impl Library {
         let width = (screen.width() - 80.0).clamp(360.0, 860.0);
         let list_h = (screen.height() - 330.0).max(160.0);
         let mut done = None;
-        egui::Modal::new(egui::Id::unique("dynamic-collection")).show(ui.ctx(), |ui| {
+        crate::client_look::modal(t, egui::Id::unique("dynamic-collection")).show(ui.ctx(), |ui| {
             ui.set_width(width);
-            ui.label(w::heading_s(t, if ed.id.is_some() { t!("Edit dynamic collection") } else { t!("New dynamic collection") }, t.text));
+            crate::client_look::title(ui, t, w::heading_s(t, if ed.id.is_some() { t!("Edit dynamic collection") } else { t!("New dynamic collection") }, t.text));
             ui.add_space(t.spacing.xs);
             ui.label(w::body_s(t, t!("Steam keeps its games up to date from these filters, here and in the official client."), t.text_dim));
             ui.add_space(t.spacing.md);
@@ -427,13 +427,13 @@ impl Library {
             ui.horizontal(|ui| {
                 ui.spacing_mut().item_spacing.x = t.spacing.md;
                 let usable = !ed.name.trim().is_empty() && (ed.locked || !ed.filter.is_empty()) && self.steam_loaded;
-                if ui.add_enabled_ui(usable, |ui| w::button(ui, t, Some(icons::CHECK), t!("Save"), w::Kind::Primary, w::Size::Md)).inner.clicked() {
+                if ui.add_enabled_ui(usable, |ui| crate::client_look::action(ui, t, Some(icons::CHECK), t!("Save"), w::Kind::Primary, w::Size::Md)).inner.clicked() {
                     done = Some(1);
                 }
-                if ed.games.is_some() && ui.add_enabled_ui(!ed.name.trim().is_empty(), |ui| w::button(ui, t, None, t!("Save as a fixed list"), w::Kind::Secondary, w::Size::Md)).inner.on_hover_text(t!("Keep just the games these filters show now")).clicked() {
+                if ed.games.is_some() && ui.add_enabled_ui(!ed.name.trim().is_empty(), |ui| crate::client_look::action(ui, t, None, t!("Save as a fixed list"), w::Kind::Secondary, w::Size::Md)).inner.on_hover_text(t!("Keep just the games these filters show now")).clicked() {
                     done = Some(2);
                 }
-                if w::button(ui, t, None, t!("Cancel"), w::Kind::Ghost, w::Size::Md).clicked() {
+                if crate::client_look::action(ui, t, None, t!("Cancel"), w::Kind::Ghost, w::Size::Md).clicked() {
                     done = Some(0);
                 }
                 ui.with_layout(Layout::right_to_left(Align::Center), |ui| {

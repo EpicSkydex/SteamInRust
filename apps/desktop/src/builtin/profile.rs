@@ -1329,7 +1329,7 @@ fn their_actions(ui: &mut Ui, t: &Theme, d: &FrameData, go: &mut Vec<Go>) {
         if w::menu_item(ui, t, icons::BACKPACK, t!("Inventory")).clicked() {
             go.push(Go::Nav("profile", Some(format!("{id}/inventory"))));
         }
-        ui.separator();
+        w::menu_line(ui, t);
         if rel == Relationship::Friend && w::menu_item_tinted(ui, t, icons::USER, t!("Remove friend"), Some(t.danger)).clicked() {
             ui.ctx().data_mut(|m| m.insert_temp(confirm_id(id), Confirm::Remove));
         }
@@ -1379,7 +1379,7 @@ fn confirm(ui: &mut Ui, t: &Theme, d: &FrameData, go: &mut Vec<Go>) {
     let key = confirm_id(d.id);
     let Some(what) = ui.ctx().data(|m| m.get_temp::<Confirm>(key)) else { return };
     let mut close = false;
-    egui::Modal::new(key.with("modal")).show(ui.ctx(), |ui| {
+    crate::client_look::modal(t, key.with("modal")).show(ui.ctx(), |ui| {
         ui.set_width(t.dense(400.0));
         let (title, body, label, cmd) = match what {
             Confirm::Remove => (t!("Remove {name} from your friends?", name = d.name.as_str()), String::new(), t!("Remove friend"), Command::RemoveFriend { steam_id: d.id }),
@@ -1390,18 +1390,18 @@ fn confirm(ui: &mut Ui, t: &Theme, d: &FrameData, go: &mut Vec<Go>) {
                 Command::BlockFriend { steam_id: d.id, block: true },
             ),
         };
-        ui.add(egui::Label::new(w::heading_s(t, title, t.text)).wrap());
+        crate::client_look::title(ui, t, w::heading_s(t, title, t.text));
         if !body.is_empty() {
             ui.add_space(t.spacing.xs);
             ui.add(egui::Label::new(w::body_m(t, body, t.text_dim)).wrap());
         }
         ui.add_space(t.spacing.lg);
-        ui.horizontal(|ui| {
-            if w::button(ui, t, None, label, w::Kind::Danger, w::Size::Md).clicked() {
+        crate::client_look::button_row(ui, t, |ui| {
+            if crate::client_look::action(ui, t, None, label, w::Kind::Danger, w::Size::Md).clicked() {
                 go.push(Go::Send(cmd));
                 close = true;
             }
-            if w::button(ui, t, None, t!("Cancel"), w::Kind::Ghost, w::Size::Md).clicked() {
+            if crate::client_look::action(ui, t, None, t!("Cancel"), w::Kind::Ghost, w::Size::Md).clicked() {
                 close = true;
             }
         });
