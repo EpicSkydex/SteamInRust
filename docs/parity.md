@@ -119,6 +119,7 @@ All native, no web view.
 | Curators: the ones you follow, the most followed, a curator's page with its reviews, follow and unfollow, and "Recommended by curators you follow" on game pages | Done. **Following and unfollowing weren't tried live**, and neither was reading a real account's follows: they're covered by unit tests and the demo account |
 | Discovery feed: the queue as a feed, "New picks" for a fresh queue | Done. "New picks" wasn't tested on a real account |
 | Search suggestions while you type (picture, name, price), with the arrow keys and Enter | Done |
+| Search page like the official client's ("All Products"), in the Steam-like layout: every product Steam lists, sorting, highest price, tags to include or leave out, and Steam's own filters (types, players, features, controller, accessibility, Deck, VR, system, language), more results as you scroll | Done. Ignored, owned and wishlisted games and mature content are hidden in the app after Steam answers, so the count includes them |
 | Wishlist in your order: drag games by the handle or type a place, saved to Steam, when sorted by "Your rank" | Done. Saving wasn't tested on a real wishlist |
 | Gifts, including games you already own, with a check that Steam will deliver to the friend's region | Done |
 | Price history | Through IsThereAnyDeal, with your own free key |

@@ -9,6 +9,7 @@ pub mod gift;
 pub mod events;
 pub mod itad;
 pub mod query;
+pub mod search;
 pub mod html;
 pub mod reviews;
 pub mod points;

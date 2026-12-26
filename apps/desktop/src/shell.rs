@@ -233,10 +233,14 @@ pub fn section_of(page: &str) -> &str {
 /// Public Steam web URL corresponding to the active page, if any (#259).
 fn page_url(page: &str, arg: Option<&str>) -> Option<String> {
     match page {
-        "store" => match arg.and_then(|a| a.strip_prefix("app:")).and_then(|s| s.parse::<u32>().ok()) {
-            Some(id) => Some(format!("https://store.steampowered.com/app/{id}/")),
-            None => Some("https://store.steampowered.com/".into()),
-        },
+        "store" => {
+            let arg = arg.unwrap_or_default();
+            Some(match (arg.strip_prefix("app:").and_then(|s| s.parse::<u32>().ok()), arg.strip_prefix("products:")) {
+                (Some(id), _) => format!("https://store.steampowered.com/app/{id}/"),
+                (_, Some(query)) => format!("https://store.steampowered.com/search/?{query}"),
+                _ => "https://store.steampowered.com/".into(),
+            })
+        }
         "library" => arg.and_then(|s| s.parse::<u32>().ok()).map(|id| format!("https://store.steampowered.com/app/{id}/")),
         "profile" => arg.and_then(|s| s.parse::<u64>().ok()).map(|id| format!("https://steamcommunity.com/profiles/{id}/")),
         "hub" | "workshop" => arg.and_then(|s| s.parse::<u32>().ok()).map(|id| format!("https://steamcommunity.com/app/{id}/")),

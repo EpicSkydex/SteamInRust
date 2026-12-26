@@ -42,6 +42,8 @@ mod curators;
 pub(crate) mod suggest;
 #[path = "store_client.rs"]
 mod like_client;
+#[path = "store_search.rs"]
+mod products;
 #[path = "store_demo.rs"]
 pub mod demo;
 
@@ -63,6 +65,8 @@ enum View {
     Home,
     Section(String),
     Search(String),
+    /// The search page like the official client's, with its address's query.
+    Products(String),
     /// Everything by a developer or publisher: ("developer" | "publisher", name).
     Creator(String, String),
     App(AppId),
@@ -180,6 +184,9 @@ pub struct Store {
     offers: offers::Offers,
     /// Curators, and what Steam says you follow and own.
     curators: curators::Curators,
+    /// The search page of the Steam-like layout, and whether that's on.
+    finder: products::Finder,
+    client: bool,
     /// Names of the bundles in the cart.
     cart_bundles: Option<(Vec<u32>, Shared<Vec<(u32, String, String, AppId)>>)>,
 }
@@ -191,6 +198,9 @@ struct Saved {
     never_ask: bool,
     itad_key: String,
     price_log: std::collections::BTreeMap<AppId, Vec<(u64, u64)>>,
+    show_ignored: bool,
+    hide_library: bool,
+    hide_wished: bool,
 }
 
 impl Store {
@@ -245,6 +255,8 @@ impl Store {
             wish: Default::default(),
             offers: Default::default(),
             curators: Default::default(),
+            finder: Default::default(),
+            client: false,
             cart_bundles: None,
             search: None,
             view: View::Home,
@@ -409,6 +421,7 @@ impl Store {
             self.ratings.lock().unwrap().clear();
             self.offers.clear();
             self.curators.clear();
+            self.finder.clear();
             self.cart_bundles = None;
         }
         true
@@ -468,6 +481,10 @@ impl Store {
 
     /// Search the store for `q` and show the results.
     fn start_search(&mut self, q: String) {
+        if self.client {
+            self.bar_query = q.clone();
+            return self.open_products(&store::search::Search::term(&q));
+        }
         let api = self.api.clone();
         let qq = q.clone();
         let slot = self.fetch(async move { api.search(&qq).await });
@@ -486,6 +503,11 @@ impl Store {
 
     /// Browse everything with one tag (clicked on a game page).
     pub(super) fn open_tag(&mut self, tag: u32) {
+        if self.client {
+            let mut search = store::search::Search::default();
+            search.toggle("tags", &tag.to_string());
+            return self.open_products(&search);
+        }
         self.filters = store::query::Filters { tags: vec![tag], ..Default::default() };
         self.browse_page = 0;
         self.open(View::Browse);
@@ -599,6 +621,7 @@ impl Extension for Store {
         match arg {
             Some(a) if a.starts_with("section:") => self.open(View::Section(a.trim_start_matches("section:").to_string())),
             Some(a) if a.starts_with("search:") => self.start_search(a.trim_start_matches("search:").to_string()),
+            Some(a) if a.starts_with("products:") => self.open(View::Products(a.trim_start_matches("products:").to_string())),
             Some(a) if a.starts_with("developer:") || a.starts_with("publisher:") => {
                 let (kind, name) = a.split_once(':').unwrap_or_default();
                 self.open_creator(kind, name);
@@ -640,7 +663,8 @@ impl Extension for Store {
         self.in_nav = false;
     }
 
-    fn tick(&mut self, _ctx: &mut Ctx) {
+    fn tick(&mut self, ctx: &mut Ctx) {
+        self.client = ctx.theme.is_client(ui::theme::Area::Store);
         self.frames += 1;
         if self.frames.saturating_sub(self.drawn_frame) > 2 {
             self.trailer = None;
@@ -693,6 +717,7 @@ impl Extension for Store {
                 }
                 View::Discovery(pos) => self.discovery_page(ui, &t, ctx, pos),
                 View::Home if client => self.client_home(ui, &t, ctx),
+                View::Products(q) => self.products_page(ui, &t, ctx, &q),
                 view => {
                     // The design's widths: the home page's 1388, the lists' 1560.
                     let max = if view == View::Home { 1388.0 } else { 1560.0 };
@@ -718,7 +743,7 @@ impl Extension for Store {
                             View::Offer(kind, id) => self.offer_page(ui, &t, ctx, kind, id),
                             View::Curators => self.curators_page(ui, &t, ctx),
                             View::Curator(id) => self.curator_page(ui, &t, ctx, id),
-                            View::App(_) | View::Discovery(_) => {}
+                            View::App(_) | View::Discovery(_) | View::Products(_) => {}
                         }
                         ui.add_space(t.dense(80.0));
                     });
@@ -775,7 +800,7 @@ impl Extension for Store {
     }
 
     fn save(&self) -> Option<String> {
-        serde_json::to_string(&Saved { hidden: self.hidden.iter().copied().collect(), never_ask: self.never_ask, itad_key: self.itad_key.clone(), price_log: self.price_log.clone() }).ok()
+        serde_json::to_string(&Saved { hidden: self.hidden.iter().copied().collect(), never_ask: self.never_ask, itad_key: self.itad_key.clone(), price_log: self.price_log.clone(), show_ignored: self.finder.show_ignored, hide_library: self.finder.hide_library, hide_wished: self.finder.hide_wished }).ok()
     }
 
     fn load(&mut self, data: &str) {
@@ -784,6 +809,7 @@ impl Extension for Store {
             self.never_ask = saved.never_ask;
             self.itad_key = saved.itad_key;
             self.price_log = saved.price_log;
+            (self.finder.show_ignored, self.finder.hide_library, self.finder.hide_wished) = (saved.show_ignored, saved.hide_library, saved.hide_wished);
         } else if let Ok(h) = serde_json::from_str(data) {
             // Older format: just the hidden descriptors.
             self.hidden = h;
@@ -796,6 +822,8 @@ fn view_key(v: &View) -> String {
         View::Home => "home".into(),
         View::Section(s) => format!("s:{s}"),
         View::Search(q) => format!("q:{q}"),
+        // Ticking a filter leaves you where you are.
+        View::Products(q) => format!("p:{}", store::search::Search::from_query(q).term),
         View::Creator(k, n) => format!("c:{k}:{n}"),
         View::App(id) => format!("a:{id}"),
         View::Browse => "browse".into(),
@@ -1124,6 +1152,7 @@ fn view_arg(view: &View) -> Option<String> {
         View::Home => None,
         View::Section(id) => Some(format!("section:{id}")),
         View::Search(q) => Some(format!("search:{q}")),
+        View::Products(q) => Some(format!("products:{q}")),
         View::Creator(kind, name) => Some(format!("{kind}:{name}")),
         View::App(id) => Some(format!("app:{id}")),
         View::Browse => Some("browse".into()),
