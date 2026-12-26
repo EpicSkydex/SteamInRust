@@ -27,6 +27,10 @@ pub struct DownloadSettings {
     pub show_bits: bool,
     /// Parallel chunk downloads.
     pub connections: u32,
+    /// Updates write what changed into the installed files.
+    pub in_place_patching: bool,
+    /// ... and keep what they replace until they're complete.
+    pub update_journal: bool,
     /// Pending updates and queued games hidden until restored or installed.
     dismissed_updates: BTreeSet<AppId>,
 }
@@ -43,6 +47,8 @@ impl Default for DownloadSettings {
             schedule_to: 7,
             show_bits: false,
             connections: 16,
+            in_place_patching: true,
+            update_journal: true,
             dismissed_updates: BTreeSet::new(),
         }
     }
@@ -57,6 +63,8 @@ pub struct Downloads {
     settings: DownloadSettings,
     /// Last limits sent to the engine.
     sent: Option<(u64, u32)>,
+    /// Last [`client::Command::UpdateInPlace`] sent to the engine.
+    sent_in_place: Option<(bool, bool)>,
     /// Last hours for automatic updates sent to the engine.
     sent_hours: Option<Option<(u8, u8)>>,
     /// Downloads we paused because a game started.
@@ -105,6 +113,7 @@ impl Downloads {
             region_sent: false,
             settings: Default::default(),
             sent: None,
+            sent_in_place: None,
             sent_hours: None,
             auto_paused: Vec::new(),
             history: Default::default(),
@@ -299,6 +308,11 @@ impl Downloads {
         if self.sent != Some(want) {
             ctx.send(client::Command::DownloadLimits { limit_kbps: want.0, concurrency: want.1 });
             self.sent = Some(want);
+        }
+        let in_place = (self.settings.in_place_patching, self.settings.update_journal);
+        if self.sent_in_place != Some(in_place) {
+            ctx.send(client::Command::UpdateInPlace { on: in_place.0, journal: in_place.1 });
+            self.sent_in_place = Some(in_place);
         }
         let hours = self.settings.schedule.then_some((self.settings.schedule_from, self.settings.schedule_to));
         if self.sent_hours != Some(hours) {
@@ -814,6 +828,14 @@ impl Downloads {
         ui.add_space(t.spacing.sm + 2.0);
         self.region_card(ui, t, ctx);
         ui.add_space(t.spacing.sm + 2.0);
+        w::card(t).show(ui, |ui| {
+            ui.set_width(ui.available_width());
+            let s = &mut self.settings;
+            switch_row(ui, t, t!("Update games in place"), t!("Writes only the parts that changed into the installed files, so even a very big game needs little free space. Off: builds every changed file anew next to the old one first."), &mut s.in_place_patching);
+            ui.add_space(t.spacing.md);
+            ui.add_enabled_ui(s.in_place_patching, |ui| switch_row(ui, t, t!("Keep the old version until an update is complete"), t!("Saves the replaced parts meanwhile, so cancelling an update brings the old version back. Off: takes less space, but an update you cancel halfway has to finish before you can play."), &mut s.update_journal));
+        });
+        ui.add_space(t.spacing.sm + 2.0);
         let s = &mut self.settings;
         w::card(t).show(ui, |ui| {
             ui.set_width(ui.available_width());
@@ -1007,6 +1029,18 @@ fn notes(ui: &mut Ui, t: &Theme, d: &model::DownloadStatus) {
     ui.add(egui::Label::new(w::body_s(t, format!("{}  {text}", ui::icons::INFO), t.text_faint)).truncate()).on_hover_text(d.notes.join("\n"));
 }
 
+/// A setting with what it does under it, and its switch on the right.
+fn switch_row(ui: &mut Ui, t: &Theme, title: &str, about: &str, on: &mut bool) {
+    ui.horizontal(|ui| {
+        ui.vertical(|ui| {
+            ui.set_max_width(ui.available_width() - t.px(80.0));
+            ui.label(w::body_l(t, title, t.text));
+            ui.label(w::body_s(t, about, t.text_dim));
+        });
+        ui.with_layout(Layout::right_to_left(Align::Center), |ui| w::toggle(ui, t, on));
+    });
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -1029,6 +1063,7 @@ mod tests {
         // Older preferences still load, with nothing dismissed by default.
         manager.load(r#"{"limit_kbps":1234}"#);
         assert_eq!(manager.settings.limit_kbps, 1234);
+        assert!(manager.settings.in_place_patching && manager.settings.update_journal);
         let (rows, _) = manager.rows(&state, &local.games);
         {
             let mut ctx = Ctx::new(&state, &local, &theme, 1.0, &client, &mut registry, &mut actions);

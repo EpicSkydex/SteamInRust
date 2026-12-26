@@ -45,7 +45,8 @@ impl InstallState {
     /// Decode the `StateFlags` bitfield from an app manifest.
     pub fn from_flags(flags: u64) -> Self {
         const FULLY_INSTALLED: u64 = 4;
-        const UPDATE_REQUIRED: u64 = 2;
+        // Or its files are known to be damaged, which an update mends.
+        const UPDATE_REQUIRED: u64 = 2 | 128;
         const DOWNLOADING: u64 = 1 << 20;
         if flags & DOWNLOADING != 0 {
             Self::Downloading

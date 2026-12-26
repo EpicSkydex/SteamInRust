@@ -569,7 +569,11 @@ impl Extension for Library {
                         ctx.act(extensions::Action::ReloadLocal);
                         self.shortcut_for_finished(ctx, *app_id);
                     }
-                    Err(e) => ctx.toast(t!("Download failed: {error}", error = i18n::tr_dyn(e))),
+                    Err(e) => {
+                        ctx.toast(t!("Download failed: {error}", error = i18n::tr_dyn(e)));
+                        // It may have left the game halfway through an update.
+                        ctx.act(extensions::Action::ReloadLocal);
+                    }
                 }
             }
         }
@@ -1235,7 +1239,7 @@ impl Library {
             .map(|g| (g.app_id, g.library.clone()))
             .collect();
         for (id, lib) in due {
-            self.queue_request(ctx, id, Some(lib), None, true);
+            self.queue_request(ctx, id, Some(lib), None, true, false);
         }
     }
 
@@ -1638,11 +1642,12 @@ impl Library {
     /// [`Self::queue_install`] with the version picked in the install
     /// dialog (`Some("windows")` for Steam Play on a Mac).
     fn queue_install_as(&mut self, ctx: &mut Ctx, id: AppId, library: Option<std::path::PathBuf>, version: Option<String>) {
-        self.queue_request(ctx, id, library, version, false);
+        self.queue_request(ctx, id, library, version, false, false);
     }
 
     /// `auto`: an automatic update, which keeps to the hours picked for them.
-    fn queue_request(&mut self, ctx: &mut Ctx, id: AppId, library: Option<std::path::PathBuf>, version: Option<String>, auto: bool) {
+    /// `check`: files were found damaged, so look at all of them.
+    fn queue_request(&mut self, ctx: &mut Ctx, id: AppId, library: Option<std::path::PathBuf>, version: Option<String>, auto: bool, check: bool) {
         if local::relocate::is_moving(id) {
             ctx.toast(t!("This game is being moved. Try again when that finishes."));
             return;
@@ -1664,6 +1669,7 @@ impl Library {
             add_dlc: s.enabled_dlc.iter().copied().collect(),
             os,
             auto,
+            check,
         }));
         ctx.toast(t!("Added to downloads"));
     }
@@ -1806,7 +1812,7 @@ impl Library {
             let bad = report.missing.len() + report.corrupt.len();
             ctx.toast(t!("{name}: {n} files failed to validate and will be downloaded again.", name = name, n = bad));
             if let Some(g) = ctx.local.games.iter().find(|g| g.app_id == id).cloned() {
-                self.queue_install(ctx, id, Some(g.library.clone()));
+                self.queue_request(ctx, id, Some(g.library.clone()), None, false, true);
             }
         }
         self.reports.insert(id, report);

@@ -434,6 +434,7 @@ struct Online {
     verifying: HashMap<AppId, std::sync::Arc<local::manage::Progress>>,
     limit_kbps: u64,
     concurrency: u32,
+    patching: depot::Patching,
     /// The hours automatic updates may run in (`None` = any time).
     update_hours: Option<(u8, u8)>,
     refresh_token: String,
@@ -575,6 +576,7 @@ async fn online(
         active: None,
         limit_kbps: 0,
         concurrency: 16,
+        patching: depot::Patching { in_place: true, journal: true, ..Default::default() },
         update_hours: None,
         refresh_token: account.refresh_token.clone(),
         web: Default::default(),
@@ -1357,6 +1359,7 @@ async fn online(
                         p.limit_kbps.store(limit_kbps, std::sync::atomic::Ordering::Relaxed);
                     }
                 }
+                Some(Command::UpdateInPlace { on, journal }) => st.patching = depot::Patching { in_place: on, journal, ..Default::default() },
                 Some(Command::UnsubscribeWorkshop { app_id, file_id }) => st.unsubscribe(app_id, file_id, sink),
                 Some(Command::WorkshopQuery { request_id, app_id, query_type, page, search, days, tags }) => {
                     st.workshop_query(request_id, app_id, query_type, page, search, days, tags, sink)
@@ -2459,6 +2462,8 @@ impl Online {
         let owned: std::collections::HashSet<AppId> = self.apps.keys().copied().collect();
         let (conn, cell, me, done, sink2) = (self.conn.clone(), self.download_cell.unwrap_or(self.cell_id), self.me, done.clone(), sink.clone());
         let host = self.download_host.clone();
+        // Files the game has open are left alone until their new copy is ready.
+        let patching = depot::Patching { in_place: self.patching.in_place && !self.running.contains_key(&app_id), ..self.patching };
 
         // Progress ticker: speed over a sliding window, ~2 updates per second.
         let (p2, sink3) = (progress.clone(), sink.clone());
@@ -2498,7 +2503,7 @@ impl Online {
         });
         tokio::spawn(async move {
             let ended = progress.clone();
-            let result = crate::download::run(conn, app, owned, req, cell, host, me, progress).await;
+            let result = crate::download::run(conn, app, owned, req, cell, host, me, patching, progress).await;
             ended.ended.store(true, std::sync::atomic::Ordering::Relaxed);
             let msg = result.map(|r| {
                 format!(
@@ -3362,6 +3367,10 @@ async fn reload_achievements(conn: Connection, me: SteamId, app_id: AppId, langu
                 return Ok(());
             }
             sink(Event::Error(format!("{} is already running", app.name)));
+            return Ok(());
+        }
+        if crate::download::half_updated(app_id, dir) {
+            sink(Event::StoreError("This game is halfway through an update. Let the update finish before you play.".into()));
             return Ok(());
         }
         let mode = launch::mode(app, dir, args.launch_index);

@@ -281,6 +281,9 @@ pub enum Command {
     DownloadRegion { cell_id: Option<u32>, host: Option<String> },
     /// Speed limit (KB/s, 0 = none) and parallel chunk downloads.
     DownloadLimits { limit_kbps: u64, concurrency: u32 },
+    /// Whether updates write just what changed into the installed files, and
+    /// keep a journal to take that back. For downloads started from now on.
+    UpdateInPlace { on: bool, journal: bool },
     /// The hours automatic updates may run in: from, to (0-23, local time;
     /// `None` = any time). See [`download::InstallRequest::auto`].
     UpdateHours(Option<(u8, u8)>),
@@ -492,6 +495,7 @@ impl std::fmt::Debug for Command {
             Command::DownloadNow { app_id } => f.debug_struct("DownloadNow").field("app_id", app_id).finish(),
             Command::ProbeRegions => f.write_str("ProbeRegions"),
             Command::DownloadRegion { cell_id, host } => f.debug_struct("DownloadRegion").field("cell_id", cell_id).field("host", host).finish(),
+            Command::UpdateInPlace { on, journal } => f.debug_struct("UpdateInPlace").field("on", on).field("journal", journal).finish(),
             Command::DownloadLimits { limit_kbps, concurrency } => f.debug_struct("DownloadLimits").field("limit_kbps", limit_kbps).field("concurrency", concurrency).finish(),
             Command::UpdateHours(hours) => f.debug_tuple("UpdateHours").field(hours).finish(),
             Command::UnsubscribeWorkshop { app_id, file_id } => f.debug_struct("UnsubscribeWorkshop").field("app_id", app_id).field("file_id", file_id).finish(),
