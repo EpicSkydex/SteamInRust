@@ -389,7 +389,8 @@ fn controls(ui: &mut Ui, t: &Theme, rect: Rect, p: &mut Player, fullscreen: bool
             }
         }
         if let Some(scroll) = vs.hover_pos().map(|_| ctx.input(|i| i.smooth_scroll_delta.y)).filter(|d| *d != 0.0) {
-            let v = (p.volume() + scroll / 400.0).clamp(0.0, 1.0);
+            // A tenth per notch of the wheel.
+            let v = (p.volume() + scroll / (10.0 * ctx.options(|o| o.input_options.line_scroll_speed))).clamp(0.0, 1.0);
             p.set_volume(v);
             p.set_muted(v <= 0.0);
             save_prefs(&ctx, v, v <= 0.0);

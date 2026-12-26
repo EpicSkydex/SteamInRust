@@ -589,11 +589,16 @@ impl Library {
     #[allow(clippy::too_many_arguments)]
     fn cover_row(&mut self, ui: &mut Ui, t: &Theme, ctx: &Ctx, games: &[Entry], size: Vec2, gap: f32, sort: Option<Sort>) {
         let (row, _) = ui.allocate_exact_size(vec2(ui.available_width(), size.y), Sense::hover());
+        let place = |i: usize| Rect::from_min_size(row.min + vec2(t.px(LEFT) + i as f32 * (size.x + gap), 0.0), size);
         if !ui.is_rect_visible(row.expand(t.px(12.0))) {
+            let near = if w::nearly_visible(ui, row) { games } else { &[] };
+            for (i, e) in near.iter().enumerate() {
+                w::preload(ui, place(i), &[&shortcuts::capsule(e.app_id), &shortcuts::header(e.app_id)]);
+            }
             return;
         }
         for (i, e) in games.iter().enumerate() {
-            let at = Rect::from_min_size(row.min + vec2(t.px(LEFT) + i as f32 * (size.x + gap), 0.0), size);
+            let at = place(i);
             let value = match sort {
                 Some(Sort::Added) => e.owned.map(|o| o.added).filter(|d| *d > 0).map(ui::date),
                 Some(Sort::Recent) => last_played(ctx.state, e).or_else(|| self.shortcut_played(e.app_id)).map(ui::date),

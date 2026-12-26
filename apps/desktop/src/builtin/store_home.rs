@@ -520,6 +520,7 @@ pub(super) fn store_card(ui: &mut Ui, t: &Theme, item: &Item, width: f32, owned:
     let img = Rect::from_min_size(rect.min + vec2(pad, pad), vec2(img_w, img_h));
     let mut out = CardOut { open: false, wish: false, hovered: false, img };
     if !ui.is_rect_visible(rect) {
+        w::preload(ui, img, &[&item.header]);
         return out;
     }
     let look = t.look(c, w::interact(ui, &resp, false));
@@ -578,6 +579,7 @@ pub(super) fn row_card(ui: &mut Ui, t: &Theme, item: &Item, width: f32, owned: b
     let img = Rect::from_min_size(rect.min + vec2(pad, pad), vec2((img_h * 460.0 / 215.0).round(), img_h));
     let mut out = CardOut { open: false, wish: false, hovered: false, img };
     if !ui.is_rect_visible(rect) {
+        w::preload(ui, img, &[&item.header]);
         return out;
     }
     let look = t.look(c, w::interact(ui, &resp, false));

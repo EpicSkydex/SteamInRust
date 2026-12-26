@@ -399,6 +399,9 @@ pub const GONE: &str = "gone: ";
 /// the picture is still drawn, so a hiccup never leaves it blank.
 fn load(ui: &Ui, url: &str, size: Vec2, cover: bool) -> (ImageState, Option<egui::load::SizedTexture>) {
     let (state, texture) = load_sized(ui, url, size, cover);
+    if state == ImageState::Loading {
+        note_pending(ui);
+    }
     if !url.is_empty() {
         note_state(url, state);
     }
@@ -413,10 +416,7 @@ fn load_sized(ui: &Ui, url: &str, size: Vec2, cover: bool) -> (ImageState, Optio
     let img = egui::Image::new(uri.clone());
     match img.load_for_size(ui.ctx(), size) {
         Ok(TexturePoll::Ready { texture }) => (ImageState::Ready, Some(texture)),
-        Ok(TexturePoll::Pending { .. }) => {
-            note_pending(ui);
-            (ImageState::Loading, None)
-        }
+        Ok(TexturePoll::Pending { .. }) => (ImageState::Loading, None),
         Err(e) => {
             // Only a failed download is worth another try; anything else
             // (no such picture, not a picture, no loader for it) is final.
@@ -438,8 +438,27 @@ fn load_sized(ui: &Ui, url: &str, size: Vec2, cover: bool) -> (ImageState, Optio
                 }
             }
             ui.ctx().request_repaint_after(std::time::Duration::from_millis(500));
-            note_pending(ui);
             (ImageState::Loading, None)
+        }
+    }
+}
+
+/// Whether something out of view is less than a view away, above or below.
+pub fn nearly_visible(ui: &Ui, rect: Rect) -> bool {
+    let view = ui.clip_rect();
+    view.expand2(vec2(0.0, view.height())).intersects(rect)
+}
+
+/// For something [`nearly_visible`]: load its picture (the first of `urls`
+/// that exists, covering `rect`), so it's there when it scrolls in. Pictures
+/// in view come first.
+pub fn preload(ui: &Ui, rect: Rect, urls: &[&str]) {
+    if !nearly_visible(ui, rect) || pictures_pending(ui.ctx()) {
+        return;
+    }
+    for url in urls {
+        if load_sized(ui, url, rect.size(), true).0 != ImageState::Missing {
+            return;
         }
     }
 }
@@ -609,6 +628,11 @@ static LAST_PENDING: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64
 
 fn note_pending(ui: &Ui) {
     LAST_PENDING.store(ui.ctx().cumulative_pass_nr(), std::sync::atomic::Ordering::Relaxed);
+}
+
+/// Whether a picture in view was still on its way in this frame or the last.
+pub fn pictures_pending(ctx: &egui::Context) -> bool {
+    ctx.cumulative_pass_nr().saturating_sub(LAST_PENDING.load(std::sync::atomic::Ordering::Relaxed)) <= 1
 }
 
 /// Loading placeholder. It pulses while pictures are still on their way;
@@ -1471,6 +1495,7 @@ pub fn game_tile(ui: &mut Ui, t: &Theme, url: &str, fallback_url: &str, title: &
 pub fn game_tile_info(ui: &mut Ui, t: &Theme, url: &str, fallback_url: &str, title: &str, installed: bool, size: Vec2, info: &TileInfo) -> (Response, bool) {
     let (rect, resp) = ui.allocate_exact_size(size, Sense::click());
     if !ui.is_rect_visible(rect) {
+        preload(ui, rect, &[url, fallback_url]);
         return (resp, false);
     }
     let c = &t.components.game_card;

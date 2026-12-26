@@ -399,7 +399,11 @@ impl Store {
         let on = t.look(panel, Interact { selected: true, ..Default::default() });
         for (i, it) in items.iter().enumerate() {
             let r = Rect::from_min_size(pos2(block.left() + pad, block.top() + pad + pitch * i as f32), vec2(block.width() - side - pad * 2.0, t.px(ROW)));
+            let img = Rect::from_min_size(r.min, vec2(t.px(ROW * 460.0 / 215.0), r.height()));
             if !ui.is_rect_visible(r) {
+                if w::nearly_visible(ui, r) && self.safe(it.app_id).is_some() {
+                    w::preload(ui, img, &[&it.header]);
+                }
                 continue;
             }
             if self.safe(it.app_id).is_none() {
@@ -418,7 +422,6 @@ impl Store {
                 ui.painter().rect_filled(r, CornerRadius::ZERO, t.overlay_dark(1));
             }
             let (text, dim) = if picked { (on.text, on.text.gamma_multiply(0.75)) } else { (rest.text, t.text_dim) };
-            let img = Rect::from_min_size(r.min, vec2(t.px(ROW * 460.0 / 215.0), r.height()));
             w::image_or_title(ui, t, img, &it.header, &it.name, CornerRadius::ZERO);
             if self.owned.contains(&it.app_id) {
                 flag(ui, t, img, t!("In library"), t.play, false);

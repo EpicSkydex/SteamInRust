@@ -1447,7 +1447,7 @@ impl eframe::App for SteamApp {
     fn ui(&mut self, ui: &mut egui::Ui, frame: &mut eframe::Frame) {
         self.save_look_now(&ui.ctx().clone(), frame);
         let ctx = ui.ctx().clone();
-        repaint_report(&ctx);
+        repaint_report(&ctx, frame.info().cpu_usage);
         // The running download (not a file check) on the taskbar / Dock.
         let shown = self.state.downloads.values().find(|d| !matches!(d.phase, model::DownloadPhase::Done | model::DownloadPhase::Failed) && !d.verifying()).map(|d| (d.fraction(), d.paused));
         self.taskbar.show(frame, shown);
@@ -1477,7 +1477,7 @@ impl eframe::App for SteamApp {
         // like the redesign, shrinks itself to a comfortable size).
         let zoom = self.prefs.zoom * self.prefs.theme.layout.scale.clamp(0.5, 2.0);
         if self.applied_zoom != zoom {
-            ctx.set_zoom_factor(zoom);
+            set_zoom(&ctx, zoom);
             self.applied_zoom = zoom;
         }
         // Update checks (not in demo/preview runs).
@@ -1717,6 +1717,16 @@ enum WindowMode {
     Main,
 }
 
+/// How far a notch of the mouse wheel scrolls, in pixels at 100 % display
+/// scaling: as far as in the Steam client, which is Chromium (egui: 40 points).
+pub const WHEEL_NOTCH: f32 = if cfg!(target_os = "macos") { 40.0 } else { 100.0 };
+
+/// Draw everything `zoom` times as large. The wheel's way stays the same.
+fn set_zoom(ctx: &egui::Context, zoom: f32) {
+    ctx.set_zoom_factor(zoom);
+    ctx.options_mut(|o| o.input_options.line_scroll_speed = WHEEL_NOTCH / zoom);
+}
+
 fn scale_wheel(raw_input: &mut egui::RawInput, speed: f32) {
     if (speed - 1.0).abs() <= f32::EPSILON {
         return;
@@ -1770,6 +1780,21 @@ mod scroll_speed_tests {
         match input.events[0] {
             Event::MouseWheel { delta, .. } => delta.y,
             _ => unreachable!(),
+        }
+    }
+
+    #[test]
+    fn a_notch_scrolls_as_far_at_any_zoom() {
+        for zoom in [0.85, 1.0, 1.5] {
+            let ctx = egui::Context::default();
+            super::set_zoom(&ctx, zoom);
+            let mut pixels = 0.0;
+            for frame in 0..60 {
+                let mut input = if frame == 1 { wheel(ViewportId::ROOT, Modifiers::NONE) } else { RawInput::default() };
+                input.time = Some(f64::from(frame) / 60.0);
+                ctx.run_ui(input, |ui| pixels += ui.input(|i| i.smooth_scroll_delta().y) * zoom).drop_without_applying_deltas();
+            }
+            assert!((pixels - super::WHEEL_NOTCH).abs() < 0.5, "{pixels} pixels at zoom {zoom}");
         }
     }
 
@@ -1885,19 +1910,22 @@ mod prefs_tests {
 }
 
 /// `STEAMINRUST_REPAINT_LOG=1`: every 5 s, log how many frames the main
-/// window drew and what asked for them (file:line), to find what keeps an
-/// idle window busy.
-fn repaint_report(ctx: &egui::Context) {
+/// window drew, how long each took to make (`cost`: seconds of the frame
+/// before, without the wait for the screen), how many showed a picture still
+/// on its way, and what asked for them (file:line), to find what keeps an
+/// idle window busy or a page slow.
+fn repaint_report(ctx: &egui::Context, cost: Option<f32>) {
     use std::sync::Mutex;
     static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
     if !*ON.get_or_init(|| std::env::var_os("STEAMINRUST_REPAINT_LOG").is_some()) {
         return;
     }
-    type Stats = (std::time::Instant, u32, HashMap<String, u32>);
+    type Stats = (std::time::Instant, Vec<f32>, u32, HashMap<String, u32>);
     static STATS: Mutex<Option<Stats>> = Mutex::new(None);
     let mut g = STATS.lock().unwrap();
-    let (since, frames, causes) = g.get_or_insert_with(|| (std::time::Instant::now(), 0, HashMap::new()));
-    *frames += 1;
+    let (since, frames, pending, causes) = g.get_or_insert_with(|| (std::time::Instant::now(), Vec::new(), 0, HashMap::new()));
+    frames.push(cost.unwrap_or(0.0) * 1000.0);
+    *pending += u32::from(ui::widgets::pictures_pending(ctx));
     for c in ctx.repaint_causes() {
         *causes.entry(format!("{}:{} {}", c.file, c.line, c.reason)).or_default() += 1;
     }
@@ -1905,8 +1933,11 @@ fn repaint_report(ctx: &egui::Context) {
         let mut top: Vec<_> = causes.drain().collect();
         top.sort_by(|a, b| b.1.cmp(&a.1));
         top.truncate(8);
-        tracing::info!("repaints: {} frames in 5 s; causes: {:?}", frames, top);
+        frames.sort_by(f32::total_cmp);
+        let at = |part: f32| frames[((frames.len() - 1) as f32 * part) as usize];
+        tracing::info!("repaints: {} frames in 5 s, {:.1} ms each (95%: {:.1}, slowest: {:.1}), {pending} with pictures on their way; causes: {:?}", frames.len(), at(0.5), at(0.95), at(1.0), top);
         *since = std::time::Instant::now();
-        *frames = 0;
+        frames.clear();
+        *pending = 0;
     }
 }

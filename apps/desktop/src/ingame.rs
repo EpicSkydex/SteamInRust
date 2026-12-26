@@ -56,6 +56,7 @@ impl Session {
         crate::texture_cache::TextureCache::install(&ctx);
         theme.apply(&ctx);
         no_animations(&ctx);
+        ctx.options_mut(|o| o.input_options.line_scroll_speed = crate::app::WHEEL_NOTCH);
         let wake_at: Arc<Mutex<Option<Instant>>> = Arc::default();
         let (w, main) = (wake_at.clone(), main.clone());
         // Images loading, animations, the clock: run again when it asks.

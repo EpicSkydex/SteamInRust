@@ -1264,6 +1264,8 @@ impl Theme {
         let interact = self.dense(32.0);
         let k = self.density_text();
         let menu_pad = self.padding_of(menu);
+        // The client's menus are there at once; they don't fade in.
+        let fade = if self.is_client(Area::Header) { 0.0 } else { egui::Style::default().animation_time };
         ctx.global_style_mut(|s| {
             s.spacing.item_spacing = egui::vec2(sp.item, sp.item);
             s.spacing.button_padding = egui::vec2(sp.md + 2.0, sp.xs + 3.0);
@@ -1273,6 +1275,7 @@ impl Theme {
             s.spacing.scroll.floating = true;
             s.spacing.scroll.bar_inner_margin = 2.0;
             s.interaction.selectable_labels = false;
+            s.animation_time = fade;
             use egui::TextStyle::*;
             let f = |st: TextStyle| FontId::new(st.size * k, st.weight.family());
             s.text_styles = [
